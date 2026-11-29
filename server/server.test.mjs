@@ -91,16 +91,90 @@ test('LAN readers get only the published scene and local writes require same ori
   assert.equal((await viaLan('/api/published')).statusCode, 200);
   assert.equal((await viaLan('/live')).statusCode, 200);
   assert.equal((await viaLan('/')).headers.location, '/live');
-  for (const path of ['/api/draft', '/preview', '/editor']) {
+  for (const path of ['/api/draft', '/api/connections', '/preview', '/editor']) {
     assert.equal((await viaLan(path)).statusCode, 403);
   }
   assert.equal((await viaLan('/api/published', 'POST')).statusCode, 403);
+  assert.equal((await viaLan('/api/connections', 'PUT')).statusCode, 403);
+  assert.equal((await api('/api/connections', write('PUT', {}, { Origin: 'http://example.com' }))).status, 403);
   assert.equal((await api('/api/draft', write('PUT', { revision: 0, scene: {} }, { Origin: 'http://example.com' }))).status, 403);
   assert.equal((await api('/api/draft', write('PUT', { revision: 0, scene: [] }))).status, 400);
   assert.equal((await api('/api/draft', { method: 'PUT', body: 'bad' })).status, 415);
   assert.equal((await api('/api/draft', { method: 'DELETE' })).status, 405);
   assert.equal((await api('/api/unconfigured')).status, 404);
   assert.equal((await api('/%2e%2e%2fserver%2findex.mjs')).status, 404);
+});
+
+test('editor connections validate, switch the active feeds, and survive restart independently of scenes', async t => {
+  const webcam = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'multipart/x-mixed-replace; boundary=frame');
+    res.write('--frame\r\nContent-Type: image/jpeg\r\n\r\n' + req.url);
+  });
+  const host = await start(webcam);
+  t.after(() => close(webcam));
+  const fetcher = async url => {
+    const prefix = url.pathname.split('/printer/')[0];
+    const result = url.pathname.endsWith('/info') ? {hostname: prefix, state: 'ready'}
+      : url.pathname.endsWith('/list') ? {objects: ['webhooks']}
+      : {status: {webhooks: {state: 'ready'}}};
+    return Response.json({result});
+  };
+  const { api, config, server } = await app(t, { cameraUrl: host + '/original', moonraker: {url: host + '/first/', fetcher} });
+  const initial = {revision: 0, moonrakerUrl: host + '/first/', cameraUrl: host + '/original'};
+  const settings = () => api('/api/connections').then(r => r.json());
+  const change = body => api('/api/connections', write('PUT', body));
+  assert.deepEqual(await settings(), initial);
+  const oldCamera = await api('/api/camera');
+  const reader = oldCamera.body.getReader();
+  assert.match(Buffer.from((await reader.read()).value).toString(), /original/);
+  assert.equal((await (await api('/api/printer-status')).json()).printer.name, '/first');
+
+  for (const invalid of [{cameraUrl: 'file:///test'}, {moonrakerUrl: 'not a URL'}, {moonrakerUrl: host + '/?q=x'}]) {
+    assert.equal((await change({...initial, ...invalid})).status, 400);
+  }
+  assert.deepEqual(await settings(), initial);
+  const update = {...initial, moonrakerUrl: host + '/second', cameraUrl: host + '/webcam/?action=stream'};
+  const saves = await Promise.all([change(update), change(update)]);
+  assert.deepEqual(saves.map(r => r.status).sort(), [200, 409]);
+  const expected = {...update, moonrakerUrl: host + '/second/', revision: 1};
+  assert.deepEqual(await settings(), expected);
+  await assert.rejects(reader.read());
+  const head = await api('/api/camera', {method: 'HEAD'});
+  assert.equal(head.headers.get('X-Camera-Revision'), '1');
+  const updatedCamera = await api('/api/camera');
+  const newReader = updatedCamera.body.getReader();
+  assert.match(Buffer.from((await newReader.read()).value).toString(), /webcam\/\?action=stream/);
+  await newReader.cancel();
+  assert.equal((await (await api('/api/printer-status')).json()).printer.name, '/second');
+  assert.deepEqual(await (await change(expected)).json(), expected);
+  assert.deepEqual(await (await api('/api/published')).json(), {revision: 0, scene: null});
+  assert.deepEqual(await (await api('/api/draft')).json(), {revision: 0, scene: null});
+  await close(server);
+  const restarted = createApp(config);
+  const url = await start(restarted);
+  try {
+    assert.deepEqual(await (await fetch(url + '/api/connections')).json(), expected);
+    assert.equal((await (await fetch(url + '/api/printer-status')).json()).printer.name, '/second');
+  } finally { await close(restarted); }
+});
+
+test('only changing the printer switches Layer-lapse away from the previous recording', async t => {
+  const { api, config } = await app(t);
+  const previous = '57fbd029-ec88-4150-b94a-287839d53f39';
+  const history = join(config.dataDir, 'layer-lapse');
+  await mkdir(history, { recursive: true });
+  await writeFile(join(history, 'history.json'), JSON.stringify({
+    version: 1, session: previous, revision: 3, frames: [{id: 1, kind: 'layer', layer: 1}],
+  }));
+  const manifest = () => api('/api/layer-lapse').then(r => r.json());
+  const initial = await (await api('/api/connections')).json();
+  assert.equal((await manifest()).sessionId, previous);
+  const saved = await (await api('/api/connections', write('PUT', {...initial, cameraUrl: 'http://camera.test/stream'}))).json();
+  assert.equal((await manifest()).sessionId, previous);
+  assert.equal((await api('/api/connections', write('PUT', {...saved, moonrakerUrl: 'http://printer.test/'}))).status, 200);
+  assert.deepEqual((await manifest()).frames, []);
+  assert.equal((await api('/api/layer-lapse/frames/' + previous + '/1.jpg')).status, 404);
+  assert.equal(JSON.parse(await readFile(join(history, 'history.json'))).session, previous);
 });
 
 test('interrupted or invalid camera responds promptly with 502', async t => {

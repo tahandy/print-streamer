@@ -3,7 +3,7 @@ import type { ChangeEvent, PointerEvent as ReactPointerEvent } from 'react';
 import {
   ArrowDown, ArrowUp, Box, Check, CircleCheck, Copy,
   ChevronDown, Download, ExternalLink, Eye, EyeOff, FolderOpen, Grid2X2, Image as ImageIcon, Layers3, LockKeyhole,
-  Minus, Monitor, MousePointer2, Radio, Redo2, SlidersHorizontal, Repeat2, Layers2,
+  Minus, Monitor, MousePointer2, Plug, Radio, Redo2, SlidersHorizontal, Repeat2, Layers2,
   Square, Trash2, Type, Undo2, UnlockKeyhole, Upload, Video, X, Film, Columns4,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -11,6 +11,7 @@ import { makeWidget } from './scene';
 import type { Scene, Widget, WidgetType } from './scene';
 import { SceneView } from './SceneView';
 import { CameraCropControl } from './CameraCropControl';
+import { ConnectionSettings } from './ConnectionSettings';
 import { LayerLapseStatus } from './LayerLapseFeed';
 import { maxTimerSeconds, replayTiming } from './layerLapse.mjs';
 import { PrinterConnection } from './PrinterWidgets';
@@ -216,6 +217,7 @@ export function Editor({ initialScene, saveDraft, publish }: Props) {
   const [zoom, setZoom] = useState('fit');
   const [saveState, setSaveState] = useState<'saved' | 'pending' | 'saving' | 'error'>('saved');
   const [publishing, setPublishing] = useState(false);
+  const [connectionsOpen, setConnectionsOpen] = useState(false);
   const [fileAction, setFileAction] = useState<'import' | 'export' | null>(null);
   const fileBusy = useRef(false);
   const importWrite = useRef(false);
@@ -573,6 +575,8 @@ export function Editor({ initialScene, saveDraft, publish }: Props) {
       </div>
       <div className="ed-header-actions">
         <div className="ed-history">{historyButtons}</div><span className="ed-divider"/>
+        <button type="button" className="ed-action ed-connect-trigger" aria-label="Connections" title="Connections"
+          aria-haspopup="dialog" onClick={() => setConnectionsOpen(true)}><Plug size={15}/><span>Connections</span></button>
         <button type="button" className="ed-action" onClick={openPreview}><Eye size={15}/>Preview</button>
         <button type="button" className="ed-action primary" disabled={publishing} onClick={publishScene}><Radio size={16}/>{publishing ? 'Publishing…' : 'Publish'}</button>
       </div>
@@ -761,6 +765,10 @@ export function Editor({ initialScene, saveDraft, publish }: Props) {
     <footer className="ed-status"><PrinterConnection hasDemo={scene.widgets.some(widget => widget.visible && widget.telemetrySource !== 'moonraker' &&
       (widget.type === 'progress' || (widget.type === 'text' && widget.text.includes('{{'))))} /><span className="ed-spacer"/>
       <a href="/live" target="_blank" rel="noreferrer">Open live view <ExternalLink size={11} style={{ verticalAlign: '-1px' }}/></a></footer>
+    {connectionsOpen && <ConnectionSettings close={() => setConnectionsOpen(false)} saved={() => {
+      setConnectionsOpen(false);
+      setNotice({ message: 'Connection settings saved.' });
+    }}/>}
     {notice && <aside className="ed-notice" role="status">{notice.live && <Check size={15}/>}<span>{notice.message}</span>
       {notice.live && <a href="/live" target="_blank" rel="noreferrer">Open live view</a>}
       <IconButton title="Dismiss notification" icon={X} onClick={() => setNotice(null)}/></aside>}

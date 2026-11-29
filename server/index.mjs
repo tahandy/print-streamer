@@ -4,9 +4,10 @@ import http from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { networkInterfaces } from 'node:os';
-import { createCameraRelay } from './camera.mjs';
+import { cameraUrl as defaultCameraUrl, createCameraRelay } from './camera.mjs';
+import { createConnections } from './connections.mjs';
 import { createLayerLapse } from './lapse.mjs';
-import { createPrinterStatus } from './printer.mjs';
+import { createPrinterStatus, printerUrl } from './printer.mjs';
 import { createSceneStore, RequestError } from './store.mjs';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -142,10 +143,45 @@ export function createApp({
   distDir = join(projectRoot, 'dist'), cameraUrl, cameraTimeout, moonraker, lapsePollMs,
 } = {}) {
   const store = createSceneStore(dataDir);
-  const camera = createCameraRelay(cameraUrl, cameraTimeout);
   const directory = resolve(distDir);
-  const printerStatus = createPrinterStatus({ sourceSizeBytes: modelSourceSize(directory), ...moonraker });
-  const lapse = createLayerLapse({directory: join(dataDir, 'layer-lapse'), printerStatus, camera, pollMs: lapsePollMs});
+  const connections = createConnections(dataDir, {
+    cameraUrl: cameraUrl ?? defaultCameraUrl, moonrakerUrl: moonraker?.url ?? printerUrl,
+  }, applyConnections);
+  let camera = createCameraRelay(connections.current.cameraUrl, cameraTimeout);
+  let printerLifetime = new AbortController();
+  let printerStatus = connectPrinter(connections.current.moonrakerUrl);
+  let lapse = openRecorder(connections.current.printerRevision);
+
+  function connectPrinter(url) {
+    const { signal } = printerLifetime;
+    const fetcher = moonraker?.fetcher ?? fetch;
+    return createPrinterStatus({ sourceSizeBytes: modelSourceSize(directory), ...moonraker, url,
+      fetcher: (input, options) => fetcher(input, { ...options, signal: AbortSignal.any([signal, options.signal]) }),
+    });
+  }
+
+  function openRecorder(printerRevision) {
+    // Keep existing installations' recordings; a new printer may report identical job IDs.
+    const root = join(dataDir, 'layer-lapse');
+    return createLayerLapse({ directory: printerRevision ? join(root, 'printer-' + printerRevision) : root,
+      printerStatus, camera: { nextFrame: options => camera.nextFrame(options) }, pollMs: lapsePollMs });
+  }
+
+  function applyConnections(next, previous) {
+    if (next.cameraUrl !== previous.cameraUrl) {
+      camera.close();
+      camera = createCameraRelay(next.cameraUrl, cameraTimeout);
+    }
+    if (next.moonrakerUrl !== previous.moonrakerUrl) {
+      printerLifetime.abort();
+      void lapse.close().catch(error => console.error('Layer-lapse shutdown:', error.message));
+      printerLifetime = new AbortController();
+      printerStatus = connectPrinter(next.moonrakerUrl);
+      lapse = openRecorder(next.printerRevision);
+      void updateCapture();
+    }
+  }
+
   async function updateCapture() {
     try {
       const [draft, published] = await Promise.all([store.get('draft'), store.get('published')]);
@@ -162,8 +198,17 @@ export function createApp({
       let path;
       try { path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname); }
       catch { throw new RequestError(400, 'Invalid request path.'); }
-      if (path === '/api/camera') {
-        method(request, response, ['GET']);
+      if (path === '/api/connections') {
+        requireOperator(request);
+        method(request, response, ['GET', 'PUT']);
+        const settings = request.method === 'PUT'
+          ? await connections.save(await readJson(request)) : connections.current;
+        const { revision, moonrakerUrl, cameraUrl } = settings;
+        json(response, 200, { revision, moonrakerUrl, cameraUrl });
+      } else if (path === '/api/camera') {
+        method(request, response, ['GET', 'HEAD']);
+        response.setHeader('X-Camera-Revision', String(connections.current.cameraRevision));
+        if (request.method === 'HEAD') { response.end(); return; }
         camera.add(response);
       } else if (path === '/api/printer-status') {
         method(request, response, ['GET']);
@@ -215,6 +260,7 @@ export function createApp({
   });
   server.once('listening', () => { void updateCapture(); });
   server.once('close', () => {
+    printerLifetime.abort();
     void lapse.close().catch(error => console.error('Layer-lapse shutdown:', error.message));
     camera.close();
   });

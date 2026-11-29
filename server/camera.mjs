@@ -1,4 +1,5 @@
 import http from 'node:http';
+import https from 'node:https';
 
 export const cameraUrl = 'http://127.0.0.1:8080/?action=stream';
 
@@ -63,6 +64,7 @@ function jpegReader(token) {
 // All viewers share one upstream socket. A late viewer starts at a complete
 // multipart boundary, including when the camera splits it across TCP chunks.
 export function createCameraRelay(url = cameraUrl, timeout = 8000) {
+  const transport = new URL(url).protocol === 'https:' ? https : http;
   const clients = new Map();
   const waiters = new Set();
   let upstream;
@@ -157,7 +159,7 @@ export function createCameraRelay(url = cameraUrl, timeout = 8000) {
   }
 
   function connect() {
-    const request = http.get(url, { agent: false, headers: { Accept: 'multipart/x-mixed-replace' } });
+    const request = transport.get(url, { agent: false, headers: { Accept: 'multipart/x-mixed-replace' } });
     upstream = request;
     const onFailure = () => {
       if (upstream === request) fail();

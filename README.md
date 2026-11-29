@@ -4,13 +4,6 @@ A local scene editor and OBS Browser Source for a Creator 5 Pro. The starter sce
 
 ## Run on Windows
 
-For a printer on the LAN, create a file named `.env` in this directory. Set the MJPEG stream URL and Moonraker base URL for your setup. For example:
-
-```dotenv
-CAMERA_STREAM_URL=http://camera.local:8080/?action=stream
-MOONRAKER_URL=http://printer.local:7125/
-```
-
 With Node.js 20.16 or later installed, run:
 
 ```powershell
@@ -20,6 +13,10 @@ npm.cmd start
 ```
 
 After the first build, use `npm.cmd start` to restart the app. Keep the server running while using OBS.
+
+Open the editor and choose **Connections** in the top bar. Enter the **Moonraker base URL** (for example, `http://printer.local:7125/`) and the **Camera stream URL** (for example, `http://camera.local:8080/?action=stream`). Choose **Save connections**. The editor, preview, and live OBS output use the new addresses within a few seconds. Changing the Moonraker address starts a separate Layer-lapse recording for that printer.
+
+The addresses are saved on this PC under `.print-streamer/connections.json` and are excluded from scene exports. An existing `.env` file or the environment variables `MOONRAKER_URL` and `CAMERA_STREAM_URL` supply the initial values. Saved editor settings take precedence on restart.
 
 | Open | Purpose |
 | --- | --- |

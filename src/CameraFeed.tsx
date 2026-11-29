@@ -7,6 +7,42 @@ import type { CameraCrop, ImageSize } from './cameraCrop';
 type CameraStatus = 'loading' | 'live' | 'offline';
 const emptySize = { width: 0, height: 0 };
 
+// A browser may keep showing the last JPEG when a multipart response ends.
+// Check once per page so existing OBS and crop views reopen the new stream.
+const cameraListeners = new Set<() => void>();
+let probe: AbortController | undefined;
+let probeTimer: number;
+let cameraRevision: string | null = null;
+async function checkCamera() {
+  const request = new AbortController();
+  probe = request;
+  try {
+    const response = await fetch('/api/camera', { method: 'HEAD', cache: 'no-store', signal: request.signal });
+    const revision = response.headers.get('X-Camera-Revision');
+    if (response.ok && revision !== null && !request.signal.aborted) {
+      if (cameraRevision !== null && cameraRevision !== revision) cameraListeners.forEach(reconnect => reconnect());
+      cameraRevision = revision;
+    }
+  } catch { /* Retry while the camera is on screen. */ }
+  finally {
+    if (probe === request) probeTimer = window.setTimeout(checkCamera, 3000);
+  }
+}
+
+function watchCamera(reconnect: () => void) {
+  cameraListeners.add(reconnect);
+  if (cameraListeners.size === 1) void checkCamera();
+  return () => {
+    cameraListeners.delete(reconnect);
+    if (!cameraListeners.size) {
+      window.clearTimeout(probeTimer);
+      probe?.abort();
+      probe = undefined;
+      cameraRevision = null;
+    }
+  };
+}
+
 export function useCameraStream() {
   const image = useRef<HTMLImageElement>(null);
   const [attempt, setAttempt] = useState(0);
@@ -27,22 +63,28 @@ export function useCameraStream() {
     setStatus('live');
   }, []);
 
+  const reconnect = useCallback(() => {
+    window.clearTimeout(retry.current);
+    failed.current = false;
+    measured.current = emptySize;
+    setSource(emptySize);
+    setStatus('loading');
+    setAttempt(value => value + 1);
+  }, []);
+
   const onError = useCallback(() => {
     if (failed.current) return;
     failed.current = true;
     setStatus('offline');
-    retry.current = window.setTimeout(() => {
-      failed.current = false;
-      setStatus('loading');
-      setAttempt(value => value + 1);
-    }, 7000);
-  }, []);
+    retry.current = window.setTimeout(reconnect, 7000);
+  }, [reconnect]);
 
   useEffect(() => {
     // A multipart JPEG stream can expose its first frame before a load event.
     const sample = window.setInterval(readFrame, 600);
-    return () => { window.clearInterval(sample); window.clearTimeout(retry.current); };
-  }, [readFrame]);
+    const unsubscribe = watchCamera(reconnect);
+    return () => { unsubscribe(); window.clearInterval(sample); window.clearTimeout(retry.current); };
+  }, [readFrame, reconnect]);
 
   return { image, status, source, attempt, onLoad: readFrame, onError, url: `/api/camera?feed=${attempt}` };
 }

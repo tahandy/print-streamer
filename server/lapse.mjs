@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
+import { atomicWrite } from './store.mjs';
 
 const sessionPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const isLayer = layer => Number.isSafeInteger(layer) && layer >= 0;
@@ -8,14 +9,6 @@ const freshRecord = () => ({
   version: 1, session: null, revision: 0, filePath: null, historyId: null,
   terminal: null, lastElapsed: null, frames: [],
 });
-
-async function atomicWrite(destination, value) {
-  const temp = destination + '.' + randomUUID() + '.tmp';
-  try {
-    await writeFile(temp, value, { flag: 'wx', flush: true });
-    await rename(temp, destination);
-  } finally { await rm(temp, { force: true }); }
-}
 
 export function createLayerLapse({ directory, printerStatus, camera, pollMs = 1000, now = Date.now }) {
   const root = resolve(directory);

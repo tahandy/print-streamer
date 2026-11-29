@@ -1,6 +1,6 @@
 import { createGcodeIdentity } from './gcode-identity.mjs';
 
-const printerUrl = 'http://127.0.0.1:7125/';
+export const printerUrl = 'http://127.0.0.1:7125/';
 
 const objectFields = {
   webhooks: 'state',
@@ -196,7 +196,7 @@ export function createPrinterStatus({
   async function get(path, onPrinterTime) {
     let response;
     try {
-      response = await fetcher(new URL(path, url), { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(timeout) });
+      response = await fetcher(new URL(path.slice(1), url), { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(timeout) });
     } catch {
       throw new Error('Moonraker is unreachable.');
     }

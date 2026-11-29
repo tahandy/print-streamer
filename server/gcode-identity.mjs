@@ -28,7 +28,7 @@ export function createGcodeIdentity({ url, fetcher, timeout, now, sourceSizeByte
   }
 
   async function hashFile(file, size, signal) {
-    const response = await fetcher(new URL('/server/files/gcodes/' + file, url), {
+    const response = await fetcher(new URL('server/files/gcodes/' + file, url), {
       method: 'GET', redirect: 'error', signal,
     });
     if (response.status !== 200 || !response.body) {
@@ -68,7 +68,7 @@ export function createGcodeIdentity({ url, fetcher, timeout, now, sourceSizeByte
     // the first result after a background download. Replacements invalidate it.
     try {
       const query = new URLSearchParams({ filename });
-      const response = await fetcher(new URL('/server/files/metadata?' + query, url), {
+      const response = await fetcher(new URL('server/files/metadata?' + query, url), {
         method: 'GET', redirect: 'error', signal: AbortSignal.timeout(timeout),
       });
       if (!response.ok) { await response.body?.cancel(); clear(); return null; }

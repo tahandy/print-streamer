@@ -11,6 +11,14 @@ export class RequestError extends Error {
 
 const empty = { revision: 0, scene: null };
 
+export async function atomicWrite(destination, value) {
+  const temp = destination + '.' + randomUUID() + '.tmp';
+  try {
+    await writeFile(temp, value, { flag: 'wx', flush: true });
+    await rename(temp, destination);
+  } finally { await rm(temp, { force: true }); }
+}
+
 function checkRevision(revision) {
   if (!Number.isSafeInteger(revision) || revision < 0) {
     throw new RequestError(400, 'An integer revision is required.');
@@ -46,13 +54,7 @@ export function createSceneStore(directory) {
   async function write(name, envelope) {
     await mkdir(directory, { recursive: true });
     const destination = join(directory, name + '.json');
-    const temporary = destination + '.' + randomUUID() + '.tmp';
-    try {
-      await writeFile(temporary, JSON.stringify(envelope), { flag: 'wx', flush: true });
-      await rename(temporary, destination);
-    } finally {
-      await rm(temporary, { force: true });
-    }
+    await atomicWrite(destination, JSON.stringify(envelope));
     cache.set(name, envelope);
     return envelope;
   }
