@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+export interface FilamentAssignment { sourceTool: number; lane: string; label: string; color: string | null }
+
 export interface PrinterStatus {
   connected: boolean;
   updatedAt: string | null;
@@ -17,6 +19,7 @@ export interface PrinterStatus {
     tools?: { id: string; color: string | null; material: string | null }[];
   };
   job: {
+    filamentAssignments?: FilamentAssignment[];
     name: string | null;
     sourceSha256: string | null;
     sessionId?: string | null;

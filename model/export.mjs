@@ -82,7 +82,7 @@ export function encodeGlb(objects, palette, extras) {
     });
     const mesh = meshes.push({ name: object.name, primitives }) - 1;
     nodes.push({ name: object.name, mesh, scale:Array(3).fill(1/packed.precision), translation:object.offset,
-      extras:{objectName:object.name, duplicateOf:object.duplicateOf} });
+      extras:{objectName:object.name, duplicateOf:object.duplicateOf, tool:object.tool} });
     buffers.push(packed.geometry);
     byteOffset += packed.geometry.length;
     bounds.push(projectedBounds(object));

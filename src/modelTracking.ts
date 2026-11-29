@@ -3,9 +3,13 @@ import { completedHeightByLayer, layerProgress } from './layerProgress.mjs';
 import type { ReportedLayer } from './layerProgress.mjs';
 import { usePrinter } from './printer';
 
-interface ModelMetadata {
+export interface Filament { tool: number; color: string }
+export interface PrintFilament extends Filament { label: string; sourceTools: number[] }
+export interface ModelMetadata {
   name: string;
-  filaments: { tool: number; color: string }[];
+  filaments: Filament[];
+  objects?: {duplicateOf?: string | null; tools?: number[]}[];
+  hasFilamentInterior?: boolean;
   excludedPrimeTowerSegments: number;
   objectCount?: number;
   uniqueObjectCount?: number;
@@ -31,10 +35,8 @@ function loadModel() {
   return pending;
 }
 
-export function useModelTracking(enabled: boolean, inspecting = false) {
-  const {status, loading} = usePrinter(enabled);
+export function useModelMetadata(needsModel = true) {
   const [model, setModel] = useState(cached);
-  const needsModel = enabled || inspecting;
   useEffect(() => {
     if (!needsModel) return;
     if (cached) { setModel(cached); return; }
@@ -47,7 +49,13 @@ export function useModelTracking(enabled: boolean, inspecting = false) {
     load();
     return () => { active = false; window.clearTimeout(retry); };
   }, [needsModel]);
+  return model;
+}
+
+export function useModelTracking(enabled: boolean) {
+  const model = useModelMetadata();
+  const {status, loading} = usePrinter();
   const tracking = enabled && !loading ? layerProgress(model?.completedHeights, model?.sourceSha256, status)
     : {completedZMm: null, message: enabled ? 'Connecting to Moonraker…' : ''};
-  return {model, ...tracking};
+  return {model, status, ...tracking};
 }

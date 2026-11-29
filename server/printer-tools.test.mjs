@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createPrinterStatus, normalizePrinter} from './printer.mjs';
+import {createPrinterStatus, filamentAssignments, normalizePrinter} from './printer.mjs';
+import { createHash } from 'node:crypto';
 
 test('four tool slots follow unique AFC mappings and validate their own filament data', () => {
   const objects = {
@@ -89,4 +90,47 @@ test('new run of the same path never inherits a recently finished or rewound his
   assert.equal(idle.job.sessionId,null);
   assert.equal(idle.job.filePath,null);
   assert.ok(!p.calls.some(path=>path.startsWith('/server/history/')));
+});
+
+test('logical assignments retain their physical lane, including shared spools and ambiguous commands', () => {
+  const objects = {AFC:{multiple_tool_mapping:true},
+    'AFC_lane extruder3':{map:['T0','T2'],current_map:'T2',color:'3f51b5'},
+    'AFC_lane extruder0':{map:['T1'],current_map:'T1',color:'invalid'}};
+  const blue = {lane:'extruder3',label:'T3',color:'#3F51B5'};
+  const black = {sourceTool:1,lane:'extruder0',label:'T0',color:null};
+  assert.deepEqual(filamentAssignments(objects), [{sourceTool:0,...blue},black,{sourceTool:2,...blue}]);
+  objects['AFC_lane extruder0'].map.push('T2');
+  assert.deepEqual(filamentAssignments(objects), [{sourceTool:0,...blue},black]);
+  objects.AFC.multiple_tool_mapping = false;
+  assert.deepEqual(filamentAssignments(objects), [black,{sourceTool:2,...blue}]);
+});
+
+test('verified runs have independent palettes and completion keeps the last observed mapping', async () => {
+  const gcode = 'G1 X1', digest = createHash('sha256').update(gcode).digest('hex');
+  const stats = {filename:'dragon.gcode',state:'printing',total_duration:1};
+  const row = {filename:stats.filename,job_id:'01',start_time:1000,status:'in_progress',end_time:null};
+  const lane = {current_map:'T0',color:'#0000ff'};
+  const fetcher = async url => {
+    if (url.pathname === '/server/files/gcodes/dragon.gcode') return new Response(gcode);
+    const results = {
+      '/printer/info':{state:'ready'},'/printer/objects/list':{objects:['print_stats','AFC_lane extruder3']},
+      '/printer/objects/query':{status:{print_stats:stats,'AFC_lane extruder3':lane}},
+      '/server/history/list':{jobs:[row]},'/server/files/metadata':{size:gcode.length,modified:1},
+    };
+    return Response.json({result:results[url.pathname]});
+  };
+  const poll = createPrinterStatus({fetcher,interval:0});
+  await poll();
+  const job = (await poll()).job;
+  assert.equal(job.sourceSha256,digest);
+  assert.deepEqual(job.filamentAssignments,[{sourceTool:0,lane:'extruder3',label:'T3',color:'#0000FF'}]);
+  stats.state='paused'; lane.color='#ff0000';
+  assert.equal((await poll()).job.filamentAssignments[0].color,'#FF0000');
+  stats.state='complete'; row.status='completed'; row.end_time=1001; lane.current_map='T3';
+  assert.equal((await poll()).job.filamentAssignments[0].sourceTool,0);
+  assert.deepEqual((await createPrinterStatus({fetcher,interval:0})()).job.filamentAssignments,[]);
+  stats.state='printing'; Object.assign(row,{job_id:'02',start_time:1010,end_time:null,status:'in_progress'});
+  assert.equal((await poll()).job.filamentAssignments[0].sourceTool,3);
+  stats.state='standby';
+  assert.deepEqual((await poll()).job.filamentAssignments,[]);
 });

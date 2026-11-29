@@ -48,7 +48,7 @@
   border: 0;
 }
 
-.ed-app svg {
+.ed-app svg.lucide {
   flex: none;
 }
 
@@ -921,6 +921,9 @@
 }
 
 .ed-layer-tracking output { font-variant-numeric: tabular-nums; }
+.ed-layer-tracking > .ed-input-shell { height: auto; min-height: 33px; padding-block: 4px; margin-top: 5px; }
+.ed-layer-tracking > .ed-input-shell > span { flex: 1; white-space: normal; }
+.ed-layer-tracking > .ed-input-shell .ed-num { width: 5ch; }
 .ed-layer-tracking .ed-range { display: block; height: 16px; margin: 0; }
 .ed-layer-status { color: var(--muted); font-size: 12px; margin-top: 7px; }
 

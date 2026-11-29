@@ -57,6 +57,20 @@ button, input, select, textarea { font: inherit; }
 .scene-progress-label strong { font-weight: 500; }
 .scene-progress-track { width: 100%; height: .22em; border-radius: .05em; background: #ffffff28; overflow: hidden; }
 .scene-progress-track > div { height: 100%; }
+.model-filament-caption {
+  position: absolute;
+  bottom: .5em;
+  left: .5em;
+  display: inline-flex;
+  align-items: center;
+  gap: .4em;
+  padding: .22em .42em;
+  border-radius: .2em;
+  background: #17191de6;
+  color: #fff;
+  font: 500 .65em/1.15 'IBM Plex Mono', Consolas, monospace;
+}
+.model-filament-caption i { width: .74em; height: .74em; border-radius: 50%; border: 1px solid #ffffff70; }
 .printer-widget {
   width: 100%;
   height: 100%;

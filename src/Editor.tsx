@@ -4,18 +4,21 @@ import {
   ArrowDown, ArrowUp, Box, Check, CircleCheck, Copy,
   ChevronDown, Download, ExternalLink, Eye, EyeOff, FolderOpen, Grid2X2, Image as ImageIcon, Layers3, LockKeyhole,
   Minus, Monitor, MousePointer2, Plug, Radio, Redo2, SlidersHorizontal, Repeat2, Layers2,
-  Square, Trash2, Type, Undo2, UnlockKeyhole, Upload, Video, X, Film, Columns4,
+  Square, Trash2, Type, Undo2, UnlockKeyhole, Upload, Video, X, Film, Columns4, ScanLine,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { makeWidget } from './scene';
 import type { Scene, Widget, WidgetType } from './scene';
 import { SceneView } from './SceneView';
+import { XrayInspector } from './LayerXray';
 import { CameraCropControl } from './CameraCropControl';
 import { ConnectionSettings } from './ConnectionSettings';
 import { LayerLapseStatus } from './LayerLapseFeed';
 import { maxTimerSeconds, replayTiming } from './layerLapse.mjs';
 import { PrinterConnection } from './PrinterWidgets';
 import { useModelTracking } from './modelTracking';
+import { useFilamentXray } from './useFilamentXray';
+import { normalRotations } from './filamentCycle.mjs';
 import { futureOpacity } from './layerProgress.mjs';
 import './editor.css';
 
@@ -34,11 +37,12 @@ const kinds: Record<LibraryKind, { title: string; icon: LucideIcon }> = {
   camera: { title: 'Camera', icon: Video },
   model: { title: '3D model', icon: Box },
   layers: { title: 'Layer status', icon: Layers2 },
+  xray: { title: 'Layer X-ray', icon: ScanLine },
   toolchange: { title: 'Tool change', icon: Repeat2 },
   'layer-lapse': { title: 'Layer-lapse', icon: Film },
   'tool-rack': { title: 'Tool rack', icon: Columns4 },
 };
-const widgetTypes: LibraryKind[] = ['text', 'image', 'shape', 'progress', 'camera', 'model', 'layers', 'tool-rack', 'layer-lapse'];
+const widgetTypes: LibraryKind[] = ['text', 'image', 'shape', 'progress', 'camera', 'model', 'layers', 'tool-rack', 'layer-lapse', 'xray'];
 function widgetKind(widget: Widget): LibraryKind {
   if (widget.type === 'camera' && widget.cameraMode === 'layer-lapse') return 'layer-lapse';
   if (widget.type === 'toolchange' && widget.toolLayout === 'rack') return 'tool-rack';
@@ -174,13 +178,15 @@ function transformedDrag(widget: Widget, dx: number, dy: number, corner: Corner)
 function ModelProperties({ widget, patch }: { widget: Widget; patch: (changes: Partial<Widget>) => void }) {
   const ghostLayers = widget.ghostLayers !== false;
   const opacity = Math.round(futureOpacity(widget.futureLayerOpacity) * 100);
-  const {model, message} = useModelTracking(ghostLayers, true);
+  const {model, status, message} = useModelTracking(ghostLayers);
+  const xray = useFilamentXray(widget, model, status);
   return <section className="ed-properties"><h3 className="ed-section-title">3D model</h3>
     {model && <>
       <div className="ed-model-source"><Box size={14}/>{model.name}</div>
       <div className="ed-row"><span>Filaments</span><div className="ed-swatches">
-        {model.filaments.map(filament => <span key={filament.tool} title={`Tool ${filament.tool} · ${filament.color}`}>
-          <i style={{ backgroundColor: filament.color }}/>{`T${filament.tool}`}</span>)}
+        {xray.filaments.map(filament => <span key={filament.tool}
+          title={`G-code ${filament.sourceTools.map(t => 'T' + t).join(', ')} → ${filament.label} · ${filament.color}`}>
+          <i style={{ backgroundColor: filament.color }}/>{filament.label}</span>)}
       </div></div>
       {model.excludedPrimeTowerSegments > 0 && <label className="ed-row">Show purge tower
         <input className="ed-check" type="checkbox" checked={widget.showPurgeTower === true}
@@ -192,6 +198,14 @@ function ModelProperties({ widget, patch }: { widget: Widget; patch: (changes: P
       onChange={event => patch({ hideDuplicates: event.target.checked })}/></label>
     <label className="ed-row">Auto-rotate<input className="ed-check" type="checkbox" checked={widget.rotating}
       onChange={event => patch({ rotating: event.target.checked })}/></label>
+    <div className="ed-layer-tracking">
+      <label className="ed-row">3D X-ray<input className="ed-check" type="checkbox" disabled={!!xray.reason}
+        checked={widget.filamentXray === true && !xray.reason}
+        onChange={event => patch({filamentXray: event.target.checked})}/></label>
+      {widget.filamentXray && !xray.reason && <NumberField label="Normal rotations between X-rays" min={1}
+        max={Number.MAX_SAFE_INTEGER} value={normalRotations(widget.xrayNormalTurns)} set={xrayNormalTurns => patch({xrayNormalTurns})}/>}
+      {xray.message && <div className="ed-layer-status">{xray.message}</div>}
+    </div>
     <div className="ed-layer-tracking">
       <label className="ed-row">Ghost unprinted layers<input className="ed-check" type="checkbox" checked={ghostLayers}
         onChange={event => patch({ ghostLayers: event.target.checked })}/></label>
@@ -218,6 +232,7 @@ export function Editor({ initialScene, saveDraft, publish }: Props) {
   const [saveState, setSaveState] = useState<'saved' | 'pending' | 'saving' | 'error'>('saved');
   const [publishing, setPublishing] = useState(false);
   const [connectionsOpen, setConnectionsOpen] = useState(false);
+  const [xrayPreview, setXrayPreview] = useState<{ id: string; index: number } | null>(null);
   const [fileAction, setFileAction] = useState<'import' | 'export' | null>(null);
   const fileBusy = useRef(false);
   const importWrite = useRef(false);
@@ -626,7 +641,8 @@ export function Editor({ initialScene, saveDraft, publish }: Props) {
           <div className="ed-stage-bounds" style={{ width: scene.width * scale, height: scene.height * scale }}
             onPointerDown={() => setSelectedId(null)} onPointerMove={moveGesture} onPointerUp={event => finishGesture(event)}
             onPointerCancel={event => finishGesture(event, true)}>
-            <SceneView scene={scene} scale={scale} onWidgetPointerDown={startGesture}>
+            <SceneView scene={scene} scale={scale} onWidgetPointerDown={startGesture}
+              xrayPreview={xrayPreview?.id === selectedId ? xrayPreview : null}>
               {selected?.visible && <div className={`ed-selection${selected.locked ? ' locked' : ''}`}
                 style={{ left: selected.x, top: selected.y, width: selected.w, height: selected.h,
                   outlineWidth: 1 / scale, transform: `rotate(${selected.rotation}deg)` }}>
@@ -662,6 +678,9 @@ export function Editor({ initialScene, saveDraft, publish }: Props) {
               }}/><div className="ed-type-hint">{kinds[widgetKind(selected)].title} widget</div></div>
           </section>
           {selected.type === 'model' && <ModelProperties widget={selected} patch={patch} />}
+          {selected.type === 'xray' && <XrayInspector widget={selected} patch={patch}
+            inspect={xrayPreview?.id === selected.id ? xrayPreview.index : undefined}
+            setInspect={index => setXrayPreview(index === undefined ? null : { id: selected.id, index })}/>}
           {selected.type === 'camera' && <>
             <section className="ed-properties">
               <label className="ed-row ed-property-choice">Camera mode<select value={selected.cameraMode ?? 'live'}

@@ -4,9 +4,10 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { buildSurface } from './surface.mjs';
+import { buildFilamentSurfaces, buildSurface } from './surface.mjs';
 import { encodeGlb, renderPoster } from './export.mjs';
 import { identifyDuplicates, sourceName } from './instances.mjs';
+import { buildXray } from './xray.mjs';
 
 const [input, output = 'public/model', chosenObject] = process.argv.slice(2);
 if (!input) throw new Error('Supply an OrcaSlicer .gcode file as the first argument.');
@@ -121,9 +122,12 @@ function bounds(items) {
 }
 const extent = bounds(objects), uniqueExtent = bounds(representatives);
 const dimensions = ({min, max}) => max.map((v, i) => Math.round((v-min[i])*100)/100);
-function placedMesh(obj) {
+function objectOffset(obj) {
   const center = obj.min.map((v,i) => (v+obj.max[i]-extent.min[i]-extent.max[i])/2);
-  return { name: obj.name, duplicateOf: obj.duplicateOf, offset: [center[1],center[2],center[0]], mesh: buildSurface(obj.segments, obj.min, obj.max) };
+  return [center[1],center[2],center[0]];
+}
+function placedMesh(obj) {
+  return { name: obj.name, duplicateOf: obj.duplicateOf, offset: objectOffset(obj), mesh: buildSurface(obj.segments, obj.min, obj.max) };
 }
 const coordinates = objects.map(placedMesh);
 const towerGeometry = tower.segments.length ? placedMesh(tower) : null;
@@ -153,10 +157,18 @@ for (const [filename, objectsForPoster] of [['dragon',coordinates],['dragon-uniq
   writeFileSync(join(output,filename+'-with-tower.png'),towerGeometry ? renderPoster([...objectsForPoster,towerGeometry],palette) : poster);
 }
 const displayName = sourceName(objects[0].name).replace(/\.stl$/i, '').replaceAll('_', ' ').replace(/\b[a-z]/g, letter => letter.toUpperCase());
+const filamentObjects = objects.map((obj,i) => ({ ...objectInfo[i], tools: [...new Set(obj.segments.map(s => s[7]))].sort((a,b) => a-b) }));
+const hasFilamentInterior = toolCounts.filter(Boolean).length >= 2;
+if (hasFilamentInterior) {
+  const parts = objects.flatMap((obj,i) => buildFilamentSurfaces(obj.segments, obj.min, obj.max, filamentObjects[i].tools)
+    .map(({ tool, mesh }) => ({ name: obj.name, duplicateOf: obj.duplicateOf, offset: objectOffset(obj), tool, mesh })));
+  const interior = encodeGlb(parts, palette, { sourceSha256, boundsMm: extent, filamentInteriorVersion: 1 });
+  writeFileSync(join(output, 'dragon-filaments.glb.gz'), gzipSync(interior, { level: 9 }));
+}
 const manifest = {
   name: representatives.length === 1 ? displayName : 'Print plate',
   objectName: objects[0].name,
-  objectCount: objects.length, uniqueObjectCount: representatives.length, objects: objectInfo,
+  objectCount: objects.length, uniqueObjectCount: representatives.length, objects: filamentObjects, hasFilamentInterior,
   sourceFile: basename(input), sourceSha256, sourceSizeBytes: bytes.length,
   orderedLayerReports: orderedReports && [...reportedTops.values()].every(tops => tops.size <= 1),
   layerHeightsMm, reportedTotalLayers, reportedLayers,
@@ -170,5 +182,7 @@ const manifest = {
   excludedPrimeTowerSegments: counts.primeTower,
 };
 writeFileSync(join(output, 'dragon.json'), JSON.stringify(manifest, null, 2) + '\n');
+const xray = buildXray(objects, extent, sourceSha256, reportedLayers, reportedTotalLayers, manifest.orderedLayerReports);
+writeFileSync(join(output, 'dragon-xray.json.gz'), gzipSync(JSON.stringify(xray), { level: 9 }));
 console.log(JSON.stringify({ ...metadata, triangles: coordinates.reduce((n,obj)=>n+obj.mesh.faces.length/3,0),
   uniqueTriangles: distinctCoordinates.reduce((n,obj)=>n+obj.mesh.faces.length/3,0), compressedBytes: glb.length }, null, 2));

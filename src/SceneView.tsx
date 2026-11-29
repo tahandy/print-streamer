@@ -5,10 +5,13 @@ import { bindFields, useDemo } from './demo';
 import { CameraFeed } from './CameraFeed';
 import { LayerLapseFeed } from './LayerLapseFeed';
 import { ToolRack } from './ToolRack';
+import { LayerXray } from './LayerXray';
 import { PrinterWidget } from './PrinterWidgets';
 import { printerFields, usePrinter } from './printer';
 import { useModelTracking } from './modelTracking';
 import { futureOpacity } from './layerProgress.mjs';
+import { useFilamentXray } from './useFilamentXray';
+import { normalRotations } from './filamentCycle.mjs';
 
 const Dragon = lazy(() => import('./Dragon').then(module => ({default: module.Dragon})));
 
@@ -32,18 +35,20 @@ function PrinterValue({widget}: {widget: Widget}) {
 }
 
 function ModelWidget({widget}: {widget: Widget}) {
-  const {model, completedZMm} = useModelTracking(widget.ghostLayers !== false);
+  const {model, status, completedZMm} = useModelTracking(widget.ghostLayers !== false);
+  const xray = useFilamentXray(widget, model, status);
   const poster = `/model/dragon${widget.hideDuplicates ? '-unique' : ''}${widget.showPurgeTower ? '-with-tower' : ''}.png`;
-  return <Suspense fallback={completedZMm === null
+  return <Suspense fallback={completedZMm === null && !xray.colors.size
     ? <img className="scene-image" src={poster} alt="Loading dragon" />
     : null}>
     <Dragon rotating={widget.rotating} hideDuplicates={widget.hideDuplicates} showPurgeTower={widget.showPurgeTower}
       completedZMm={completedZMm} futureOpacity={futureOpacity(widget.futureLayerOpacity)}
-      trackingSourceSha256={model?.sourceSha256}/>
+      trackingSourceSha256={model?.sourceSha256} filaments={xray.filaments} spoolColors={xray.colors} interior={xray.scene}
+      normalTurns={normalRotations(widget.xrayNormalTurns)}/>
   </Suspense>;
 }
 
-const WidgetContents = memo(function WidgetContents({ widget }: { widget: Widget }) {
+const WidgetContents = memo(function WidgetContents({ widget, inspect }: { widget: Widget; inspect?: number }) {
   switch (widget.type) {
     case 'text':
     case 'progress': return widget.telemetrySource === 'moonraker' ? <PrinterValue widget={widget} /> : <DemoValue widget={widget}/>;
@@ -56,6 +61,7 @@ const WidgetContents = memo(function WidgetContents({ widget }: { widget: Widget
           replaySeconds={widget.replaySeconds} showCameraLabel={widget.showCameraLabel}/>
       : <CameraFeed crop={widget.crop} showCameraLabel={widget.showCameraLabel}/>;
     case 'model': return <ModelWidget widget={widget} />;
+    case 'xray': return <LayerXray widget={widget} inspect={inspect}/>;
   }
 });
 
@@ -63,10 +69,11 @@ interface SceneViewProps {
   scene: Scene;
   scale?: number;
   children?: ReactNode;
+  xrayPreview?: { id: string; index: number } | null;
   onWidgetPointerDown?: (event: PointerEvent<HTMLDivElement>, widget: Widget) => void;
 }
 
-export function SceneView({scene, scale=1, children, onWidgetPointerDown}: SceneViewProps) {
+export function SceneView({scene, scale=1, children, onWidgetPointerDown, xrayPreview}: SceneViewProps) {
   return <div className={`scene-view ${scene.surface === 'studio' && scene.background !== 'transparent' ? 'scene-studio' : ''}`}
     style={{width:scene.width, height:scene.height, backgroundColor:scene.background, transform:`scale(${scale})`}}>
     {scene.widgets.filter(widget => widget.visible).map(widget => {
@@ -78,7 +85,7 @@ export function SceneView({scene, scale=1, children, onWidgetPointerDown}: Scene
       };
       return <div key={widget.id} className={`scene-widget widget-${widget.type}`} style={style}
         data-widget-id={widget.id} aria-label={widget.name} onPointerDown={onWidgetPointerDown && (event => onWidgetPointerDown(event, widget))}>
-        <WidgetContents widget={widget} />
+        <WidgetContents widget={widget} inspect={xrayPreview?.id === widget.id ? xrayPreview.index : undefined} />
       </div>;
     })}
     {children}

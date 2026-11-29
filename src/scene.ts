@@ -1,6 +1,6 @@
 import type { CameraCrop } from './cameraCrop';
 
-export type WidgetType = 'text' | 'image' | 'shape' | 'progress' | 'camera' | 'model' | 'layers' | 'toolchange';
+export type WidgetType = 'text' | 'image' | 'shape' | 'progress' | 'camera' | 'model' | 'layers' | 'toolchange' | 'xray';
 
 export interface Widget {
   id: string;
@@ -33,7 +33,12 @@ export interface Widget {
   hideDuplicates?: boolean;
   showPurgeTower?: boolean;
   ghostLayers?: boolean;
+  filamentXray?: boolean;
+  xrayNormalTurns?: number;
   futureLayerOpacity?: number;
+  xrayZoom?: number;
+  xrayFocusX?: number;
+  xrayFocusY?: number;
   telemetrySource?: 'demo' | 'moonraker';
   font?: 'display' | 'sans' | 'mono';
   align?: 'left' | 'center' | 'right';
@@ -56,6 +61,7 @@ const defaults: Record<WidgetType, Partial<Widget>> = {
   progress: { name: 'Print progress', w: 600, h: 86, fontSize: 28, color: '#ff985c', text: 'Print progress' },
   camera: { name: 'Printer camera', w: 560, h: 315, radius: 12 },
   model: { name: 'Dragon model', w: 920, h: 740 },
+  xray: { name: 'Layer X-ray', w: 520, h: 460, fontSize: 22, background: '#161e21', radius: 12, borderWidth: 2, borderColor: '#39464a' },
   layers: { name: 'Layer status', w: 510, h: 202, fontSize: 47, background: '#1d211f', radius: 10, borderWidth: 2, borderColor: '#4e514d' },
   toolchange: { name: 'Tool change', w: 560, h: 202, fontSize: 47, background: '#1d211f', radius: 10, borderWidth: 2, borderColor: '#4e514d' },
 };

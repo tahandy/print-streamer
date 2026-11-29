@@ -19,7 +19,11 @@
           177.6299995,
           30.44
         ]
-      }
+      },
+      "tools": [
+        0,
+        1
+      ]
     },
     {
       "name": "flexi_magma_dragon.stl_id_1_copy_0",
@@ -36,9 +40,14 @@
           172.0769995,
           30.44
         ]
-      }
+      },
+      "tools": [
+        0,
+        1
+      ]
     }
   ],
+  "hasFilamentInterior": true,
   "sourceFile": "flexi magma dragon.stl_PLA_1h47m.gcode",
   "sourceSha256": "a470177e8415b6c119d65c51f4b66b83389cb394dd52abf39603256358400635",
   "sourceSizeBytes": 19665898,

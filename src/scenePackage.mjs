@@ -7,10 +7,10 @@ const imageTypes = new Map([
   ['png', 'image/png'], ['jpg', 'image/jpeg'], ['jpeg', 'image/jpeg'],
   ['gif', 'image/gif'], ['webp', 'image/webp'], ['svg', 'image/svg+xml'],
 ]);
-const widgetTypes = new Set(['text', 'image', 'shape', 'progress', 'camera', 'model', 'layers', 'toolchange']);
+const widgetTypes = new Set(['text', 'image', 'shape', 'progress', 'camera', 'model', 'layers', 'toolchange', 'xray']);
 const requiredStrings = ['id', 'name', 'background', 'borderColor', 'color', 'text', 'src'];
 const requiredNumbers = ['x', 'y', 'w', 'h', 'rotation', 'opacity', 'borderWidth', 'radius', 'fontSize'];
-const optionalFlags = ['hideDuplicates', 'showPurgeTower', 'ghostLayers', 'showCameraLabel'];
+const optionalFlags = ['hideDuplicates', 'showPurgeTower', 'ghostLayers', 'showCameraLabel', 'filamentXray'];
 const widgetEnums = {
   cameraMode: ['live', 'layer-lapse'], replaySpan: ['whole', 'recent'],
   toolLayout: ['compact', 'rack'], telemetrySource: ['demo', 'moonraker'],
@@ -54,6 +54,9 @@ function validateScene(scene) {
     for (const key of optionalFlags) if (widget[key] !== undefined && typeof widget[key] !== 'boolean') invalid(key);
     for (const [key, values] of Object.entries(widgetEnums)) if (widget[key] !== undefined && !values.includes(widget[key])) invalid(key);
     if (widget.futureLayerOpacity !== undefined && !fraction(widget.futureLayerOpacity)) invalid('futureLayerOpacity');
+    if (widget.xrayNormalTurns !== undefined && !(Number.isSafeInteger(widget.xrayNormalTurns) && widget.xrayNormalTurns >= 1)) invalid('xrayNormalTurns');
+    if (widget.xrayZoom !== undefined && !(Number.isFinite(widget.xrayZoom) && widget.xrayZoom >= 1 && widget.xrayZoom <= 12)) invalid('xrayZoom');
+    for (const key of ['xrayFocusX', 'xrayFocusY']) if (widget[key] !== undefined && !fraction(widget[key])) invalid(key);
     for (const key of ['liveSeconds', 'replaySeconds']) {
       if (widget[key] !== undefined && !(Number.isFinite(widget[key]) && widget[key] > 0)) invalid(key);
     }

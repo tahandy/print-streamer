@@ -32,11 +32,13 @@ test('stock and embedded artwork deduplicate, import independently and re-export
     widget('photo', {name:'Caméra', src:url('image/JPG', jpeg)}),
     widget('second-photo', {src:url('image/jpeg', jpeg)}),
     widget('spare'),
-    widget('model', {type:'model', ghostLayers:true, futureLayerOpacity:0, hideDuplicates:false, showPurgeTower:true, rotating:true}),
+    widget('model', {type:'model', ghostLayers:true, futureLayerOpacity:0, hideDuplicates:false, showPurgeTower:true,
+      rotating:true, filamentXray:true, xrayNormalTurns:4}),
     widget('message', {type:'text', text:'{{job.title}}\n→', font:'mono', align:'center', src:'previous unused field'}),
     widget('cam', {type:'camera', crop:{x:0.2,y:0.1,width:0.8,height:0.4}, cameraMode:'layer-lapse', replaySpan:'recent',
       showCameraLabel:false, liveSeconds:8, replaySeconds:3}),
     widget('status', {type:'toolchange', toolLayout:'rack', telemetrySource:'moonraker'}),
+    widget('slice', {type:'xray', xrayZoom:4.25, xrayFocusX:0.32, xrayFocusY:0.71}),
   );
   const snapshot = structuredClone(source);
   let stockLoads = 0;
@@ -138,7 +140,9 @@ test('shape validation rejects ambiguous IDs, unsupported widget types and inval
   const img = widget('first', {src:'assets/logo.webp'});
   for (const patch of [
     {id:'first'}, {type:'iframe'}, {rotation:'0'}, {borderWidth:-1}, {w:0}, {visible:null}, {hideDuplicates:1},
-    {align:'justify'}, {futureLayerOpacity:1.1}, {replaySeconds:0}, {crop:{x:0.7,y:0,width:0.7,height:1}},
+      {align:'justify'}, {futureLayerOpacity:1.1}, {replaySeconds:0}, {crop:{x:0.7,y:0,width:0.7,height:1}},
+      {xrayZoom:0}, {xrayFocusX:-0.1}, {xrayFocusY:1.5},
+      {filamentXray:'yes'}, {xrayNormalTurns:0}, {xrayNormalTurns:1.5},
   ]) {
     const invalid = scene(img, widget('other', patch));
     await assert.rejects(importSceneFiles(async path => { assert.equal(path, 'scene.json'); return json(invalid); }), /Widget 2/);

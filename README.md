@@ -72,6 +72,16 @@ npm.cmd run build
 
 The converter accepts object-labeled OrcaSlicer files with linear, planar extrusion moves in millimeters. The conversion report includes the objects, filament colors and layer heights. Matching still images cover startup and WebGL fallback for each combination of object filters.
 
+When the active G-code matches the prepared model, the 3D model and 3D X-ray automatically use the AFC tool assignments and spool colors selected in Fluidd. For example, routing the file’s T0 to physical T3 colors the T0 deposits with T3’s spool and labels their X-ray pass **T3**. The model inspector shows the same swatches. Ghosting and the optional purge tower use the print palette too. Multiple file tools assigned to one lane share an X-ray pass.
+
+Idle and unrelated jobs use the embedded slicer palette. A missing spool color falls back to the sliced color for that tool. A completed print keeps its last observed palette when Moonraker confirms the same print session.
+
+### 3D X-ray
+
+Select the **3D model**, turn on **Auto-rotate**, and enable **3D X-ray**. Set **Normal rotations between X-rays** to choose how often the model reveals its filaments. The default is three full-color turns followed by one X-ray turn. On the dragon, gray T0 gets the first half of that turn and white T1 gets the second. A swatch labels the active tool. Each pass shows only that filament’s planned deposits, including buried material, from the first layer through the last.
+
+The model keeps rotating during a one-second crossfade into X-ray, between filaments, and back to the normal view. The normal rotation resumes with your live layer ghosting and opacity settings. Both views use the same framing and object filters. The cycle uses only filaments deposited on visible objects and automatically pauses when fewer than two qualify. The viewer loads the additional interior geometry when 3D X-ray is enabled. The toggle and interval are saved with the scene.
+
 ### Ghost unprinted layers
 
 Select the 3D model in the editor. **Ghost unprinted layers** is enabled by default. **Unprinted opacity** starts at 25%. Set it to 0% to show only completed layers or to 100% for a solid model. Publish your draft to apply the setting in OBS.
@@ -79,5 +89,13 @@ Select the 3D model in the editor. **Ghost unprinted layers** is enabled by defa
 The server verifies the active Moonraker file against the model’s SHA-256, so renaming the same G-code works. As each reported layer begins, the layers below it become solid in their filament colors. The current and upcoming layers share the selected opacity. Pausing holds the rendering at the reported layer. A completed print, an idle printer, a different G-code file, or unavailable telemetry displays the full model.
 
 The dragon’s G-code declares 153 layers and contains 152 distinct object heights. The viewer uses the layer numbers and physical heights recorded in the file. A tracked preview requires WebGL in the browser or OBS Browser Source.
+
+### Layer X-ray
+
+Choose **Add widget → Layer X-ray** for a fixed, top-down view of the whole planned slice. Moonraker selects the current layer when the active G-code matches the prepared model. Ivory lines trace walls, teal lines show infill, slate lines show surfaces, and orange lines highlight bridges. The inset includes both dragons and omits the purge tower and travel moves.
+
+In the inspector, scrub **Preview slice** to explore layers even while the printer is idle. Click a joint on the overview to center it, then adjust **Zoom** up to 12×. The arrow keys adjust the focal point. **Fit objects** restores the full plate framing. The scene saves the framing. Scrubbing affects only the editor canvas, and **Follow Moonraker** returns it to the current layer.
+
+The converter builds `public/model/dragon-xray.json.gz` alongside the 3D model. Live output shows a status message while the job is idle, the source is unverified, or Moonraker reports a layer with no matching slice.
 
 Run `npm.cmd test` to check scene persistence, publication, LAN access boundaries, the camera relay, Moonraker file and layer tracking, and object deduplication.

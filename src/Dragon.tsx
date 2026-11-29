@@ -1,62 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Group, Mesh } from 'three';
+import type { Group } from 'three';
 import type { LayerProgress } from './dragonLayers';
 
+import { acquireModel, MODEL_URL } from './modelAsset';
+import { filamentTransition, ROTATION_MS } from './filamentCycle.mjs';
+import type { PrintFilament } from './modelTracking';
+
 const TURN = 2 * Math.PI;
-const MODEL_URL = '/model/dragon.glb.gz';
 const TOWER_URL = '/model/tower.glb.gz';
 
-async function loadModel(url: string) {
-  const [{ GLTFLoader }, response] = await Promise.all([
-    import('three/addons/loaders/GLTFLoader.js'),
-    fetch(url),
-  ]);
-  if (!response.ok) throw new Error('Dragon model unavailable');
-  const data = await response.arrayBuffer();
-  // Some static servers apply Content-Encoding themselves.
-  const compressed = new Uint8Array(data)[0] === 0x1f;
-  const glb = compressed
-    ? await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-    : data;
-  return (await new GLTFLoader().parseAsync(glb, '/model/')).scene;
+interface DragonOptions extends LayerProgress {
+  rotating?: boolean;
+  hideDuplicates?: boolean;
+  showPurgeTower?: boolean;
+  filaments: PrintFilament[];
+  spoolColors: ReadonlyMap<number, string>;
+  interior?: Group;
+  normalTurns: number;
 }
-
-// Editors may display the same widget in several places. Share immutable
-// geometry, while each viewport owns its camera, scene, and WebGL context.
-const cache = new Map<string, { scene: Promise<Group>; users: number }>();
-function acquireModel(url: string) {
-  const entry = cache.get(url) ?? { scene: loadModel(url), users: 0 };
-  cache.set(url, entry);
-  entry.users++;
-  return {
-    scene: entry.scene,
-    release() {
-      if (--entry.users > 0) return;
-      entry.scene.then(scene => {
-        if (entry.users > 0 || cache.get(url) !== entry) return;
-        cache.delete(url);
-        scene.traverse(object => {
-          const mesh = object as Mesh;
-          if (!mesh.isMesh) return;
-          mesh.geometry.dispose();
-          const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          for (const material of materials) material.dispose();
-        });
-      }).catch(() => { if (cache.get(url) === entry && entry.users === 0) cache.delete(url); });
-    },
-  };
-}
-
-interface DragonOptions extends LayerProgress { rotating?: boolean; hideDuplicates?: boolean; showPurgeTower?: boolean }
 export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower = false,
-  completedZMm = null, futureOpacity = 0.25, trackingSourceSha256 }: DragonOptions) {
+  completedZMm = null, futureOpacity = 0.25, trackingSourceSha256, filaments, spoolColors, interior, normalTurns }: DragonOptions) {
   const host = useRef<HTMLDivElement>(null);
   const spin = useRef(rotating);
-  const view = useMemo(() => ({hideDuplicates, showPurgeTower, completedZMm, futureOpacity, trackingSourceSha256}),
-    [hideDuplicates, showPurgeTower, completedZMm, futureOpacity, trackingSourceSha256]);
+  const view = useMemo(() => ({hideDuplicates, showPurgeTower, completedZMm, futureOpacity, trackingSourceSha256,
+    filaments, spoolColors, cycleKey:filaments.map(f => f.sourceTools.join(',')).join('|'), interior, normalTurns}),
+    [hideDuplicates, showPurgeTower, completedZMm, futureOpacity, trackingSourceSha256, filaments, spoolColors, interior, normalTurns]);
   const requested = useRef(view);
-  const redraw = useRef<(() => void) | null>(null);
-  const [presentation, setPresentation] = useState<{view: typeof view | null; message: string}>({view:null, message:''});
+  const redraw = useRef<((resetClock: boolean) => void) | null>(null);
+  type Presentation = {view: typeof view | null; message: string; tool: number | null; captionOpacity: number};
+  const [presentation, setPresentation] = useState<Presentation>({view:null, message:'', tool:null, captionOpacity:1});
   const tracking = completedZMm != null;
   const lastView = presentation.view;
   // Keep the last 3D frame during slider/layer updates until the next frame is
@@ -64,9 +36,10 @@ export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower
   const ready = lastView !== null && lastView.showPurgeTower === showPurgeTower
     && lastView.trackingSourceSha256 === trackingSourceSha256 && (lastView.completedZMm != null) === tracking;
   useEffect(() => {
+    const resetClock = spin.current !== rotating;
     spin.current = rotating;
     requested.current = view;
-    redraw.current?.();
+    redraw.current?.(resetClock);
   }, [rotating, view]);
 
   useEffect(() => {
@@ -78,16 +51,18 @@ export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower
     let release: (() => void) | undefined;
     let releaseTower: (() => void) | undefined;
     let cleanup: (() => void) | undefined;
-    let presentedView: typeof view | null = null, message = '';
-    setPresentation({view:null, message:''});
-    function present(next: typeof view | null, text = '') {
-      if (next === presentedView && text === message) return;
-      presentedView = next; message = text;
-      if (active) setPresentation({view:next, message:text});
+    let presented: Presentation = {view:null, message:'', tool:null, captionOpacity:1};
+    setPresentation(presented);
+    function present(next: typeof view | null, message = '', tool: number | null = null, captionOpacity = 1) {
+      if (next === presented.view && message === presented.message && tool === presented.tool && captionOpacity === presented.captionOpacity) return;
+      presented = {view:next, message, tool, captionOpacity};
+      if (active) setPresentation(presented);
     }
 
     async function start(container: HTMLDivElement) {
-      const [THREE, { createLayerRenderer }] = await Promise.all([import('three'), import('./dragonLayers')]);
+      const [THREE, { createLayerRenderer, instantiateInterior }, { createModelCrossfade }] = await Promise.all([
+        import('three'), import('./dragonLayers'), import('./modelCrossfade'),
+      ]);
       if (!active) return;
       const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
       renderer.localClippingEnabled = true;
@@ -127,10 +102,35 @@ export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower
       let retryTower = 0;
       let angle = 0.61, width = 0, height = 0, frame = 0, lastDraw = 0, onScreen = true;
       let graphicsLost = false;
+      let interiorSource: Group | undefined, interiorGroup: Group | undefined;
+      let interiorInstance: ReturnType<typeof instantiateInterior> | undefined;
+      let appliedColors: ReadonlyMap<number, string> | undefined;
+      let crossfade: ReturnType<typeof createModelCrossfade> | undefined;
+      let turns = 0, cadence = 0, cycleKey = '';
+      let lastTool: number | null = null;
       let lastSizeCheck = -Infinity, bufferWidth = 0, bufferHeight = 0;
       let applied: typeof view | null = null;
       function queue() {
         if (active && !frame && !graphicsLost && !document.hidden && onScreen) frame = requestAnimationFrame(draw);
+      }
+      function renderPass(settings: typeof view, tool: number | null) {
+        if (applied !== settings || tool !== lastTool) {
+          const selected = settings.filaments.find(f => f.tool === tool)?.sourceTools ?? null;
+          const issue = layers.apply(settings, selected, settings.spoolColors);
+          if (issue) { present(null, issue); return false; }
+          if (interiorGroup) {
+            interiorGroup.visible = tool !== null;
+            if (tool !== null) {
+              for (const node of interiorGroup.children) {
+                node.visible = !!selected?.includes(node.userData.tool) && !(settings.hideDuplicates && node.userData.duplicateOf);
+              }
+            }
+          }
+          applied = settings;
+          lastTool = tool;
+        }
+        renderer.render(scene, camera);
+        return true;
       }
       function draw(now: number) {
         frame = 0;
@@ -142,11 +142,6 @@ export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower
         }
         if (lastDraw && now - lastDraw < 1000/24 - 1) { queue(); return; }
         const settings = requested.current;
-        if (applied !== settings) {
-          const issue = layers.apply(settings);
-          if (issue) { present(null, issue); return; }
-          applied = settings;
-        }
         // The editor scales a logical broadcast canvas down to fit its panel.
         // Allocate pixels for the actual preview size, including after zooming.
         if (now - lastSizeCheck >= 1000) {
@@ -159,9 +154,6 @@ export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower
           }
           lastSizeCheck = now;
         }
-        if (lastDraw && spin.current) angle = (angle + Math.min(now - lastDraw, 125) * TURN / 32000) % TURN;
-        lastDraw = now;
-        dragon.rotation.y = angle;
         for (const child of duplicates) child.visible = !settings.hideDuplicates;
         const orbit = settings.hideDuplicates ? uniqueOrbit : fullOrbit;
         if (settings.showPurgeTower && source.userData.hasPurgeTower && !tower) {
@@ -171,7 +163,7 @@ export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower
             asset.scene.then(scene => {
               if (!active) return;
               if (scene.userData.sourceSha256 !== source.userData.sourceSha256) throw new Error('Tower belongs to a different G-code file.');
-              tower = layers.instantiate(scene);
+              tower = layers.instantiate(scene, true);
               dragon.add(tower);
               applied = null;
               lastDraw = 0;
@@ -187,6 +179,34 @@ export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower
           return;
         }
         if (tower) tower.visible = settings.showPurgeTower;
+        const deltaTurns = lastDraw && spin.current ? Math.min(now - lastDraw, 125) / ROTATION_MS : 0;
+        if (interiorSource !== settings.interior) {
+          if (interiorGroup) dragon.remove(interiorGroup);
+          interiorInstance?.dispose();
+          crossfade?.dispose();
+          crossfade = undefined;
+          interiorSource = settings.interior;
+          // Isolated deposits span the full job, independent of live layer progress.
+          interiorInstance = interiorSource ? instantiateInterior(interiorSource) : undefined;
+          interiorGroup = interiorInstance?.group;
+          appliedColors = undefined;
+          if (interiorGroup) dragon.add(interiorGroup);
+          turns = 0;
+          applied = null;
+        }
+        if (appliedColors !== settings.spoolColors) {
+          interiorInstance?.recolor(settings.spoolColors);
+          appliedColors = settings.spoolColors;
+        }
+        if (cycleKey !== settings.cycleKey || cadence !== settings.normalTurns) {
+          turns = 0;
+          cadence = settings.normalTurns;
+          cycleKey = settings.cycleKey;
+        }
+        turns = interiorGroup && spin.current ? turns + deltaTurns : 0;
+        angle = (angle + deltaTurns * TURN) % TURN;
+        lastDraw = now;
+        dragon.rotation.y = angle;
         const step = angle / TURN * orbit.length, index = Math.floor(step);
         const a = orbit[index], b = orbit[(index + 1) % orbit.length];
         const view = a.map((v,k) => v + (b[k]-v) * (step-index));
@@ -205,8 +225,18 @@ export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower
         camera.left = cx - halfHeight*aspect; camera.right = cx + halfHeight*aspect;
         camera.bottom = cy - halfHeight; camera.top = cy + halfHeight;
         camera.updateProjectionMatrix();
-        renderer.render(scene, camera);
-        present(settings);
+        const {from, to, mix} = filamentTransition(turns, cadence, settings.filaments);
+        if (mix > 0 && mix < 1) {
+          if (!renderPass(settings, from)) return;
+          crossfade ??= createModelCrossfade(renderer);
+          crossfade.capture();
+          if (!renderPass(settings, to)) return;
+          crossfade.blend(mix);
+        } else if (!renderPass(settings, mix === 0 ? from : to)) return;
+
+        // Fade the chip through zero before replacing a tool number in place.
+        const caption = mix < 0.5 ? from : to;
+        present(settings, '', caption, Math.abs(2 * mix - 1));
         if (spin.current) queue();
       }
       const resize = new ResizeObserver(([entry]) => {
@@ -227,7 +257,7 @@ export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower
       document.addEventListener('visibilitychange', visibility);
       canvas.addEventListener('webglcontextlost', contextLost);
       canvas.addEventListener('webglcontextrestored', contextRestored);
-      redraw.current = () => { lastDraw = 0; queue(); };
+      redraw.current = resetClock => { if (resetClock) lastDraw = 0; queue(); };
       cleanup = () => {
         redraw.current = null;
         cancelAnimationFrame(frame);
@@ -236,6 +266,8 @@ export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower
         canvas.removeEventListener('webglcontextlost', contextLost);
         canvas.removeEventListener('webglcontextrestored', contextRestored);
         document.removeEventListener('visibilitychange', visibility);
+        crossfade?.dispose();
+        interiorInstance?.dispose();
         layers.dispose();
         stopRenderer();
       };
@@ -253,13 +285,17 @@ export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower
   const description = tracking
     ? ready ? 'Layer preview showing completed and upcoming print geometry' : presentation.message || 'Loading layer preview'
     : hideDuplicates ? 'Distinct printed objects in their filament colors' : 'All printed objects in their plate arrangement and filament colors';
-  return <div role="img" aria-label={description}
+  const highlighted = ready && rotating && interior ? filaments.find(f => f.tool === presentation.tool) : undefined;
+  return <div role="img" aria-label={highlighted ? `3D X-ray highlighting ${highlighted.label}` : description}
     style={{ width: '100%', height: '100%', position: 'relative', pointerEvents: 'none' }}>
-    {!tracking && <img src={'/model/dragon' + (hideDuplicates ? '-unique' : '') + (showPurgeTower ? '-with-tower' : '') + '.png'} alt="" draggable={false}
+    {!tracking && (!spoolColors.size || presentation.message) && <img src={'/model/dragon' + (hideDuplicates ? '-unique' : '') + (showPurgeTower ? '-with-tower' : '') + '.png'} alt="" draggable={false}
       style={{ display: ready ? 'none' : 'block', width: '100%', height: '100%', objectFit: 'contain' }} />}
-    {tracking && !ready && <span style={{position:'absolute', inset:0, display:'grid', placeItems:'center', textAlign:'center'}}>
-      {presentation.message || 'Loading layer preview…'}
+    {!ready && (tracking || (spoolColors.size > 0 && !presentation.message)) && <span style={{position:'absolute', inset:0, display:'grid', placeItems:'center', textAlign:'center'}}>
+      {presentation.message || (tracking ? 'Loading layer preview…' : 'Loading print colors…')}
     </span>}
     <div ref={host} style={{ position: 'absolute', inset: 0, visibility: ready ? 'visible' : 'hidden' }} />
+    {!tracking && !ready && spoolColors.size > 0 && presentation.message && <span className="model-filament-caption">Slicer colors · 3D unavailable</span>}
+    {highlighted && <span className="model-filament-caption" style={{opacity: presentation.captionOpacity}}>
+      <i style={{backgroundColor: highlighted.color}}/>{highlighted.label}</span>}
   </div>;
 }

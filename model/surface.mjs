@@ -1,6 +1,6 @@
 // Sample the slicer's deposited beads, then extract just the air-facing surface.
 // Coordinates inside this module use the printer's X/Y bed and vertical Z.
-export function buildSurface(segments, min, max) {
+function sampleBeads(segments, min, max) {
   const step = [0.25, 0.25, 0.2];
   const origin = min.map((v, i) => v - step[i] * 3.5);
   const [nx, ny, nz] = max.map((v, i) => Math.ceil((v - origin[i]) / step[i]) + 4);
@@ -29,6 +29,12 @@ export function buildSurface(segments, min, max) {
     }
   }
 
+  return { voxel, nx, ny, nz, plane, size, step, origin, center: min.map((v, i) => (v + max[i]) / 2) };
+}
+
+export function buildSurface(segments, min, max) {
+  const grid = sampleBeads(segments, min, max);
+  const { voxel, nx, plane, size } = grid;
   // Drop enclosed infill. Air that reaches the outside (including articulation
   // gaps and holes) remains visible. Padded grid borders contain no extrusion.
   const air = new Uint8Array(size);
@@ -47,6 +53,20 @@ export function buildSurface(segments, min, max) {
     visit(n + 1); visit(n - 1); visit(n + nx); visit(n - nx); visit(n + plane); visit(n - plane);
   }
 
+  return extractSurface(grid, air);
+}
+
+export function buildFilamentSurfaces(segments, min, max, tools) {
+  const grid = sampleBeads(segments, min, max);
+  return tools.map(tool => {
+    // All other materials and enclosed air are outside this filament. Sampling
+    // the complete deposition order first preserves ownership at overlapping beads.
+    const outside = grid.voxel.map(material => Number(material !== tool + 1));
+    return { tool, mesh: extractSurface(grid, outside) };
+  }).filter(({ mesh }) => mesh.faces.length);
+}
+
+function extractSurface({ voxel, nx, ny, nz, plane, size, origin, step, center }, air) {
   // Surface nets place one vertex at the average edge crossing of each mixed
   // cell; four neighboring vertices surround each exterior-to-material edge.
   const vertex = new Int32Array(size);
@@ -54,7 +74,6 @@ export function buildSurface(segments, min, max) {
   const corner = [0, 1, nx, nx + 1, plane, plane + 1, plane + nx, plane + nx + 1];
   const edges = [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
   const offsets = [1, nx, plane];
-  const center = min.map((v, i) => (v + max[i]) / 2);
   const local = (v, axis) => origin[axis] + v * step[axis] - center[axis];
   // The intersection pattern is identical for every cell with the same mask.
   const cellCenters = Array.from({ length: 256 }, (_, mask) => {

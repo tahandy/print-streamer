@@ -9,7 +9,7 @@ const objectFields = {
   display_status: 'progress',
   toolhead: 'extruder',
   creator5_toolchanger: 'active_tool,busy,sensor_error',
-  AFC: 'current_load,current_state,current_toolchange,number_of_toolchanges,next_lane',
+  AFC: 'current_load,current_state,current_toolchange,number_of_toolchanges,next_lane,multiple_tool_mapping',
 };
 
 function sensorName(id) {
@@ -56,6 +56,31 @@ function mappedTool(lane) {
   return tool(lane?.current_map) || (Array.isArray(lane?.map) && lane.map.length === 1 ? tool(lane.map[0]) : null);
 }
 
+function spoolColor(value) {
+  const hex = /^#?([0-9a-f]{6})$/i.exec(text(value) ?? '');
+  return hex ? '#' + hex[1].toUpperCase() : null;
+}
+
+export function filamentAssignments(objects) {
+  const byTool = new Map();
+  for (const [name, lane] of Object.entries(objects)) {
+    if (!name.startsWith('AFC_lane ') || !lane) continue;
+    const laneName = name.slice('AFC_lane '.length);
+    const physical = /^extruder(\d*)$/i.exec(laneName);
+    const label = physical ? 'T' + Number(physical[1]) : laneName;
+    const ids = objects.AFC?.multiple_tool_mapping === true && Array.isArray(lane.map)
+      ? [...lane.map.map(tool), tool(lane.current_map)] : [mappedTool(lane)];
+    for (const id of new Set(ids.filter(Boolean))) {
+      const sourceTool = Number(id.slice(1));
+      if (!Number.isSafeInteger(sourceTool)) continue;
+      // When two lanes claim the same command, its spool is unknown.
+      byTool.set(sourceTool, byTool.has(sourceTool) ? null :
+        {sourceTool, lane:laneName, label, color:spoolColor(lane.color)});
+    }
+  }
+  return [...byTool.values()].filter(Boolean).sort((a,b) => a.sourceTool - b.sourceTool);
+}
+
 function laneTool(objects, name) {
   return text(name) ? mappedTool(objects['AFC_lane ' + name]) : null;
 }
@@ -65,10 +90,9 @@ function loadedTools(objects) {
   return ['T0', 'T1', 'T2', 'T3'].map(id => {
     const matches = lanes.filter(([,lane]) => mappedTool(lane) === id);
     const lane = matches.length === 1 ? matches[0][1] : null;
-    const color = /^#?([0-9a-f]{6})$/i.exec(text(lane?.color) ?? '');
     const material = text(lane?.material);
     return {
-      id, color: color ? '#' + color[1].toUpperCase() : null,
+      id, color: spoolColor(lane?.color),
       material: material && material.length <= 100 && !/[\x00-\x1f\x7f]/.test(material) ? material : null,
     };
   });
@@ -192,6 +216,7 @@ export function createPrinterStatus({
   let refreshedAt = -Infinity;
   let snapshot = { ...normalizePrinter({}, null, null, null), connected: false };
   const resolveSession = createJobSession(get);
+  let lastPrintPalette;
 
   async function get(path, onPrinterTime) {
     let response;
@@ -241,10 +266,24 @@ export function createPrinterStatus({
       [snapshot.job.sourceSha256, snapshot.job.sessionId] = await Promise.all([
         identity.resolve(status.print_stats), resolveSession(snapshot.job, status.print_stats, printerTime),
       ]);
+      const job = snapshot.job;
+      job.filamentAssignments = [];
+      if (job.sourceSha256 && ['printing', 'paused'].includes(job.state)) {
+        job.filamentAssignments = filamentAssignments(status);
+        lastPrintPalette = {session:job.sessionId, hash:job.sourceSha256, assignments:job.filamentAssignments};
+      } else if (job.state === 'complete') {
+        // AFC can reset its mapping when a print ends. A reconnect may also
+        // need another poll to verify the file and the completed session.
+        if (job.sessionId && job.sessionId === lastPrintPalette?.session && job.sourceSha256 === lastPrintPalette.hash) {
+          job.filamentAssignments = lastPrintPalette.assignments;
+        }
+      } else {
+        lastPrintPalette = undefined;
+      }
     } catch (error) {
       discovered = undefined;
       identity.clear();
-      snapshot = { ...snapshot, job: { ...snapshot.job, sourceSha256: null, sessionId: null }, connected: false, error: error.message };
+      snapshot = { ...snapshot, job: { ...snapshot.job, sourceSha256: null, sessionId: null, filamentAssignments: [] }, connected: false, error: error.message };
     }
     refreshedAt = now();
     return snapshot;

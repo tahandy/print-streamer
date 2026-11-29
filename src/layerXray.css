@@ -1,0 +1,23 @@
+.layer-xray {
+  display: flex; flex-direction: column; gap: .48em; height: 100%; padding: .65em .8em;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+}
+.xray-heading, .xray-details, .xray-legend, .xray-heading > span, .xray-legend span {
+  display: flex; align-items: center; gap: .45em;
+}
+.xray-heading, .xray-details { justify-content: space-between; }
+.xray-heading { font-size: .92em; }
+.xray-heading svg { width: 1.12em; height: 1.12em; color: #ff985c; }
+.xray-heading strong { color: #f8be92; font-size: .8em; }
+.xray-plot { display: block; width: 100%; min-height: 0; flex: 1 1 0; overflow: hidden; }
+.xray-details { color: #c9d1d1; font-size: .75em; }
+.xray-legend { flex-wrap: wrap; gap: .35em 1em; color: #dfe3df; font-size: .72em; }
+.xray-legend i { width: .9em; height: .19em; border-radius: 1px; }
+.xray-empty { flex: 1; display: grid; place-content: center; text-align: center; color: #c4c9c7; font-size: .84em; }
+.xray-controls .ed-layer-status { margin: 0; }
+.xray-controls .ed-range { display: block; width: 100%; }
+.ed-app .xray-focus-map {
+  width: 100%; height: 125px; padding: 4px; cursor: crosshair; display: block;
+  background: #141b1d; border: 1px solid var(--line); border-radius: 5px;
+}
+.xray-focus-map svg { display: block; width: 100%; height: 100%; }
