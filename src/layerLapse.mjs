@@ -19,6 +19,17 @@ export function replayTiming(settings) {
   };
 }
 
+/** @param {number} durationMs @param {number} frameCount */
+export function replayTimeline(durationMs, frameCount) {
+  const fadeMs = Math.min(350, durationMs / 4);
+  const frameMs = (durationMs - 2 * fadeMs) / frameCount;
+  // Give each frame an equal share of the fully visible interval. Hold the
+  // first and last images for their respective dissolves.
+  const frameEnds = Array.from({length: frameCount}, (_, i) =>
+    i + 1 === frameCount ? durationMs : fadeMs + (i + 1) * frameMs);
+  return {fadeMs, fadeOutAtMs: durationMs - fadeMs, frameEnds};
+}
+
 /** @param {Manifest} data @param {string} origin @returns {Manifest} */
 export function readManifest(data, origin) {
   if (!data || !Array.isArray(data.frames) || !(data.sessionId === null || typeof data.sessionId === 'string')) {

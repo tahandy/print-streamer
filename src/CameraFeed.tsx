@@ -105,7 +105,8 @@ export function useCameraBox() {
   return { box, size };
 }
 
-export type ReplayFrame = ImageSize & { url: string; layer: number | null; kind: 'layer' | 'final' };
+export type ReplayImage = ImageSize & { url: string; layer: number | null; kind: 'layer' | 'final' };
+export type ReplayFrame = ReplayImage & { fadeMs: number; fadeOutAtMs: number };
 
 function frameLayout(source: ImageSize, size: ImageSize, crop?: CameraCrop) {
   const region = normalizeCrop(crop);
@@ -137,18 +138,22 @@ export const CameraFeed = memo(function CameraFeed({ crop, layerLapse, replay, s
   const frameLabel = replay?.kind === 'final'
     ? (replay.layer === null ? 'FINAL FRAME' : `LAYER ${replay.layer} · FINAL`)
     : `LAYER ${replay?.layer}`;
-  const label = replay ? `REPLAY · ${frameLabel}`
-    : layerLapse ? (stream.status === 'live' ? 'LAYER-LAPSE · LIVE' : 'LAYER-LAPSE') : 'CAM 01';
+  const liveLabel = layerLapse ? (stream.status === 'live' ? 'LAYER-LAPSE · LIVE' : 'LAYER-LAPSE') : 'CAM 01';
   return <div className="scene-camera" ref={box}>
-    {!replay && stream.status !== 'live' && <div className="camera-placeholder"><VideoOff size="1.3em" strokeWidth={1.5}/>
+    {stream.status !== 'live' && <div className="camera-placeholder"><VideoOff size="1.3em" strokeWidth={1.5}/>
       <span>{stream.status === 'offline' ? 'Camera offline' : 'Connecting camera'}</span></div>}
     <div style={liveLayout.frameStyle}><img key={stream.attempt} ref={stream.image} src={stream.url} className="camera-stream"
-      style={{ ...liveLayout.imageStyle, visibility: !replay && stream.status === 'live' ? 'visible' : 'hidden' }} alt="" draggable={false}
+      style={{ ...liveLayout.imageStyle, visibility: stream.status === 'live' ? 'visible' : 'hidden' }} alt="" draggable={false}
       onLoad={stream.onLoad} onError={stream.onError}/></div>
-    {replay && replayLayout && <div style={replayLayout.frameStyle}>
-      <img src={replay.url} alt={frameLabel} draggable={false}
-        className="camera-stream" style={replayLayout.imageStyle} onError={onReplayError}/>
+    {showCameraLabel && <div className="camera-caption" aria-hidden={!!replay}><i className={stream.status}/>{liveLabel}</div>}
+    {replay && replayLayout && <div className="layer-lapse-replay" style={{
+      animationDuration: `${replay.fadeMs}ms`, animationDelay: `0ms, ${replay.fadeOutAtMs}ms`,
+    }}>
+      <div style={replayLayout.frameStyle}>
+        <img src={replay.url} alt={frameLabel} draggable={false}
+          className="camera-stream" style={replayLayout.imageStyle} onError={onReplayError}/>
+      </div>
+      <div className="camera-caption"><i className="replay"/>REPLAY · {frameLabel}</div>
     </div>}
-    {(replay || showCameraLabel) && <div className="camera-caption"><i className={replay ? 'replay' : stream.status}/>{label}</div>}
   </div>;
 });

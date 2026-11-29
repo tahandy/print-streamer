@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { CameraFeed, type ReplayFrame } from './CameraFeed';
+import { CameraFeed, type ReplayFrame, type ReplayImage } from './CameraFeed';
 import type { CameraCrop } from './cameraCrop';
-import { readManifest, replayTiming, selectReplayFrames } from './layerLapse.mjs';
+import { readManifest, replayTimeline, replayTiming, selectReplayFrames } from './layerLapse.mjs';
 import type { Capture, Manifest } from './layerLapse.mjs';
 import './layerLapse.css';
 
@@ -83,7 +83,7 @@ async function preload(frames: Capture[], signal: AbortSignal) {
   return blobs;
 }
 
-async function decode(frame: Capture, url: string, signal: AbortSignal): Promise<ReplayFrame> {
+async function decode(frame: Capture, url: string, signal: AbortSignal): Promise<ReplayImage> {
   signal.throwIfAborted();
   const image = new Image();
   const cancel = () => image.removeAttribute('src');
@@ -103,22 +103,26 @@ async function play(frames: Capture[], durationMs: number, controller: AbortCont
   let timeout = window.setTimeout(() => controller.abort(), 30000);
   const urls: string[] = [];
   try {
-    // Buffer while live. The visible replay clock starts with the first decoded frame.
+    // Verify the images while live. A slow or corrupt frame should never
+    // interrupt a dissolve or leave the wrong layer up during the exit.
     const blobs = await preload(frames, signal);
     signal.throwIfAborted();
-    for (const blob of blobs) urls.push(URL.createObjectURL(blob));
-    let current = await decode(frames[0], urls[0], signal);
+    const images: ReplayImage[] = [];
+    for (const [index, blob] of blobs.entries()) {
+      const url = URL.createObjectURL(blob);
+      urls.push(url);
+      images.push(await decode(frames[index], url, signal));
+    }
     clearTimeout(timeout);
     timeout = window.setTimeout(() => controller.abort(), durationMs);
+    const {fadeMs, fadeOutAtMs, frameEnds} = replayTimeline(durationMs, images.length);
     const start = performance.now();
-    for (let i = 0; i < frames.length; i++) {
+    for (const [index, image] of images.entries()) {
       signal.throwIfAborted();
-      show(current);
-      const nextFrameAt = start + durationMs * (i + 1) / frames.length;
-      const pace = delay(Math.max(0, nextFrameAt - performance.now()), signal);
-      if (i + 1 < frames.length) {
-        [current] = await Promise.all([decode(frames[i + 1], urls[i + 1], signal), pace]);
-      } else await pace;
+      const remaining = start + frameEnds[index] - performance.now();
+      if (remaining <= 0) continue;
+      show({...image, fadeMs, fadeOutAtMs});
+      await delay(remaining, signal);
     }
   } finally {
     clearTimeout(timeout);

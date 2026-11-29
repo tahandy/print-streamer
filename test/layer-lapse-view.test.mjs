@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {maxTimerSeconds, readManifest, replayTiming, selectReplayFrames} from '../src/layerLapse.mjs';
+import {maxTimerSeconds, readManifest, replayTimeline, replayTiming, selectReplayFrames} from '../src/layerLapse.mjs';
 
 const origin = 'http://localhost:43198';
 
@@ -14,6 +14,21 @@ test('camera timing accepts independent whole seconds and safe defaults for olde
 function capture(id, kind = 'layer') {
   return {id, layer: kind === 'final' ? null : id, kind, url: `/api/layer-lapse/session/${id}.jpg`};
 }
+
+test('replay holds its end frames through both fades within the selected duration', () => {
+  for (const duration of [1000, 5000, 32000]) {
+    for (const count of [2, 20]) {
+      const {fadeMs, fadeOutAtMs, frameEnds} = replayTimeline(duration, count);
+      assert.equal(fadeMs, duration === 1000 ? 250 : 350);
+      assert.equal(fadeOutAtMs, duration - fadeMs);
+      assert.equal(frameEnds.length, count);
+      assert.ok(frameEnds[0] > fadeMs);
+      assert.ok(frameEnds.at(-2) < fadeOutAtMs);
+      assert.ok(frameEnds.every((end, i) => !i || end > frameEnds[i-1]));
+      assert.equal(frameEnds.at(-1), duration);
+    }
+  }
+});
 
 test('whole-print sampling preserves both ends, including a final frame with no layer', () => {
   const frames = Array.from({length: 150}, (_, i) => capture(i + 1));
