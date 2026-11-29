@@ -1,0 +1,86 @@
+import { lazy, memo, Suspense } from 'react';
+import type { CSSProperties, PointerEvent, ReactNode } from 'react';
+import type { Scene, Widget } from './scene';
+import { bindFields, useDemo } from './demo';
+import { CameraFeed } from './CameraFeed';
+import { LayerLapseFeed } from './LayerLapseFeed';
+import { ToolRack } from './ToolRack';
+import { PrinterWidget } from './PrinterWidgets';
+import { printerFields, usePrinter } from './printer';
+import { useModelTracking } from './modelTracking';
+import { futureOpacity } from './layerProgress.mjs';
+
+const Dragon = lazy(() => import('./Dragon').then(module => ({default: module.Dragon})));
+
+function BoundValue({widget, text, progress}: {widget: Widget, text: string, progress: number | null}) {
+  if (widget.type === 'text') return <div className={`scene-text font-${widget.font ?? 'sans'}`} style={{textAlign:widget.align}}>{text}</div>;
+  return <div className="scene-progress">
+    <div className="scene-progress-label"><span>{text}</span><strong>{progress == null ? '—' : `${Math.round(progress)}%`}</strong></div>
+    <div className="scene-progress-track"><div style={{width:`${progress ?? 0}%`, backgroundColor:widget.color}} /></div>
+  </div>;
+}
+
+function DemoValue({widget}: {widget: Widget}) {
+  const {progress, bind} = useDemo();
+  return <BoundValue widget={widget} progress={progress} text={bind(widget.text)} />;
+}
+
+function PrinterValue({widget}: {widget: Widget}) {
+  const {status, connected} = usePrinter();
+  return <BoundValue widget={widget} progress={connected ? status?.job.progress ?? null : null}
+    text={bindFields(widget.text, printerFields(status))} />;
+}
+
+function ModelWidget({widget}: {widget: Widget}) {
+  const {model, completedZMm} = useModelTracking(widget.ghostLayers !== false);
+  const poster = `/model/dragon${widget.hideDuplicates ? '-unique' : ''}${widget.showPurgeTower ? '-with-tower' : ''}.png`;
+  return <Suspense fallback={completedZMm === null
+    ? <img className="scene-image" src={poster} alt="Loading dragon" />
+    : null}>
+    <Dragon rotating={widget.rotating} hideDuplicates={widget.hideDuplicates} showPurgeTower={widget.showPurgeTower}
+      completedZMm={completedZMm} futureOpacity={futureOpacity(widget.futureLayerOpacity)}
+      trackingSourceSha256={model?.sourceSha256}/>
+  </Suspense>;
+}
+
+const WidgetContents = memo(function WidgetContents({ widget }: { widget: Widget }) {
+  switch (widget.type) {
+    case 'text':
+    case 'progress': return widget.telemetrySource === 'moonraker' ? <PrinterValue widget={widget} /> : <DemoValue widget={widget}/>;
+    case 'layers': return <PrinterWidget widget={widget} />;
+    case 'toolchange': return widget.toolLayout === 'rack' ? <ToolRack widget={widget}/> : <PrinterWidget widget={widget}/>;
+    case 'shape': return null;
+    case 'image': return widget.src ? <img className="scene-image" src={widget.src} alt="" draggable={false} /> : null;
+    case 'camera': return widget.cameraMode === 'layer-lapse'
+      ? <LayerLapseFeed crop={widget.crop} replaySpan={widget.replaySpan} liveSeconds={widget.liveSeconds}
+          replaySeconds={widget.replaySeconds} showCameraLabel={widget.showCameraLabel}/>
+      : <CameraFeed crop={widget.crop} showCameraLabel={widget.showCameraLabel}/>;
+    case 'model': return <ModelWidget widget={widget} />;
+  }
+});
+
+interface SceneViewProps {
+  scene: Scene;
+  scale?: number;
+  children?: ReactNode;
+  onWidgetPointerDown?: (event: PointerEvent<HTMLDivElement>, widget: Widget) => void;
+}
+
+export function SceneView({scene, scale=1, children, onWidgetPointerDown}: SceneViewProps) {
+  return <div className={`scene-view ${scene.surface === 'studio' && scene.background !== 'transparent' ? 'scene-studio' : ''}`}
+    style={{width:scene.width, height:scene.height, backgroundColor:scene.background, transform:`scale(${scale})`}}>
+    {scene.widgets.filter(widget => widget.visible).map(widget => {
+      const style: CSSProperties = {
+        left:widget.x, top:widget.y, width:widget.w, height:widget.h,
+        transform:`rotate(${widget.rotation}deg)`, opacity:widget.opacity,
+        backgroundColor:widget.background, borderColor:widget.borderColor, borderWidth:widget.borderWidth,
+        borderRadius:widget.radius, color:widget.color, fontSize:widget.fontSize,
+      };
+      return <div key={widget.id} className={`scene-widget widget-${widget.type}`} style={style}
+        data-widget-id={widget.id} aria-label={widget.name} onPointerDown={onWidgetPointerDown && (event => onWidgetPointerDown(event, widget))}>
+        <WidgetContents widget={widget} />
+      </div>;
+    })}
+    {children}
+  </div>;
+}

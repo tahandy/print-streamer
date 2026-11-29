@@ -1,0 +1,112 @@
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { VideoOff } from 'lucide-react';
+import { containedSize, normalizeCrop } from './cameraCrop';
+import type { CameraCrop, ImageSize } from './cameraCrop';
+
+type CameraStatus = 'loading' | 'live' | 'offline';
+const emptySize = { width: 0, height: 0 };
+
+export function useCameraStream() {
+  const image = useRef<HTMLImageElement>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [status, setStatus] = useState<CameraStatus>('loading');
+  const [source, setSource] = useState<ImageSize>(emptySize);
+  const retry = useRef<number>();
+  const failed = useRef(false);
+  const measured = useRef(emptySize);
+
+  const readFrame = useCallback(() => {
+    const node = image.current;
+    if (failed.current || !node?.naturalWidth || !node.naturalHeight) return;
+    const { naturalWidth: width, naturalHeight: height } = node;
+    if (width !== measured.current.width || height !== measured.current.height) {
+      measured.current = { width, height };
+      setSource(measured.current);
+    }
+    setStatus('live');
+  }, []);
+
+  const onError = useCallback(() => {
+    if (failed.current) return;
+    failed.current = true;
+    setStatus('offline');
+    retry.current = window.setTimeout(() => {
+      failed.current = false;
+      setStatus('loading');
+      setAttempt(value => value + 1);
+    }, 7000);
+  }, []);
+
+  useEffect(() => {
+    // A multipart JPEG stream can expose its first frame before a load event.
+    const sample = window.setInterval(readFrame, 600);
+    return () => { window.clearInterval(sample); window.clearTimeout(retry.current); };
+  }, [readFrame]);
+
+  return { image, status, source, attempt, onLoad: readFrame, onError, url: `/api/camera?feed=${attempt}` };
+}
+
+export function useCameraBox() {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<ImageSize>(emptySize);
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setSize({ width, height });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return { box, size };
+}
+
+export type ReplayFrame = ImageSize & { url: string; layer: number | null; kind: 'layer' | 'final' };
+
+function frameLayout(source: ImageSize, size: ImageSize, crop?: CameraCrop) {
+  const region = normalizeCrop(crop);
+  const fit = region && containedSize(source, size, region);
+  const frameStyle: CSSProperties = fit ? {
+    position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)',
+    width: fit.width, height: fit.height, overflow: 'hidden',
+  } : { position: 'absolute', inset: 0 };
+  const imageStyle: CSSProperties = region ? {
+    inset: 'auto', left: `${-100 * region.x / region.width}%`, top: `${-100 * region.y / region.height}%`,
+    width: `${100 / region.width}%`, height: `${100 / region.height}%`, objectFit: 'fill',
+  } : {};
+  return { frameStyle, imageStyle };
+}
+
+interface CameraFeedProps {
+  crop?: CameraCrop;
+  layerLapse?: boolean;
+  showCameraLabel?: boolean;
+  replay?: ReplayFrame | null;
+  onReplayError?: () => void;
+}
+
+export const CameraFeed = memo(function CameraFeed({ crop, layerLapse, replay, showCameraLabel = true, onReplayError }: CameraFeedProps) {
+  const stream = useCameraStream();
+  const { box, size } = useCameraBox();
+  const liveLayout = frameLayout(stream.source, size, crop);
+  const replayLayout = replay && frameLayout(replay, size, crop);
+  const frameLabel = replay?.kind === 'final'
+    ? (replay.layer === null ? 'FINAL FRAME' : `LAYER ${replay.layer} · FINAL`)
+    : `LAYER ${replay?.layer}`;
+  const label = replay ? `REPLAY · ${frameLabel}`
+    : layerLapse ? (stream.status === 'live' ? 'LAYER-LAPSE · LIVE' : 'LAYER-LAPSE') : 'CAM 01';
+  return <div className="scene-camera" ref={box}>
+    {!replay && stream.status !== 'live' && <div className="camera-placeholder"><VideoOff size="1.3em" strokeWidth={1.5}/>
+      <span>{stream.status === 'offline' ? 'Camera offline' : 'Connecting camera'}</span></div>}
+    <div style={liveLayout.frameStyle}><img key={stream.attempt} ref={stream.image} src={stream.url} className="camera-stream"
+      style={{ ...liveLayout.imageStyle, visibility: !replay && stream.status === 'live' ? 'visible' : 'hidden' }} alt="" draggable={false}
+      onLoad={stream.onLoad} onError={stream.onError}/></div>
+    {replay && replayLayout && <div style={replayLayout.frameStyle}>
+      <img src={replay.url} alt={frameLabel} draggable={false}
+        className="camera-stream" style={replayLayout.imageStyle} onError={onReplayError}/>
+    </div>}
+    {(replay || showCameraLabel) && <div className="camera-caption"><i className={replay ? 'replay' : stream.status}/>{label}</div>}
+  </div>;
+});

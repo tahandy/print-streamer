@@ -1,0 +1,10 @@
+.camera-caption i.replay {
+  background: #ffae76;
+}
+
+.ed-app .layer-lapse-status {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}

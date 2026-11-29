@@ -1,0 +1,861 @@
+{
+  "name": "Flexi Magma Dragon",
+  "objectName": "flexi_magma_dragon.stl_id_0_copy_0",
+  "objectCount": 2,
+  "uniqueObjectCount": 1,
+  "objects": [
+    {
+      "name": "flexi_magma_dragon.stl_id_0_copy_0",
+      "duplicateOf": null,
+      "segments": 185011,
+      "boundsMm": {
+        "min": [
+          129.33600049999998,
+          87.9030005,
+          0
+        ],
+        "max": [
+          162.6129995,
+          177.6299995,
+          30.44
+        ]
+      }
+    },
+    {
+      "name": "flexi_magma_dragon.stl_id_1_copy_0",
+      "duplicateOf": "flexi_magma_dragon.stl_id_0_copy_0",
+      "segments": 185012,
+      "boundsMm": {
+        "min": [
+          94.4330005,
+          82.35000050000001,
+          0
+        ],
+        "max": [
+          127.7099995,
+          172.0769995,
+          30.44
+        ]
+      }
+    }
+  ],
+  "sourceFile": "flexi magma dragon.stl_PLA_1h47m.gcode",
+  "sourceSha256": "a470177e8415b6c119d65c51f4b66b83389cb394dd52abf39603256358400635",
+  "sourceSizeBytes": 19665898,
+  "orderedLayerReports": true,
+  "layerHeightsMm": [
+    0.24,
+    0.44,
+    0.64,
+    0.84,
+    1.04,
+    1.24,
+    1.44,
+    1.64,
+    1.84,
+    2.04,
+    2.24,
+    2.44,
+    2.64,
+    2.84,
+    3.04,
+    3.24,
+    3.44,
+    3.64,
+    3.84,
+    4.04,
+    4.24,
+    4.44,
+    4.64,
+    4.84,
+    5.04,
+    5.24,
+    5.44,
+    5.64,
+    5.84,
+    6.04,
+    6.24,
+    6.44,
+    6.64,
+    6.84,
+    7.04,
+    7.24,
+    7.44,
+    7.64,
+    7.84,
+    8.04,
+    8.24,
+    8.44,
+    8.64,
+    8.84,
+    9.04,
+    9.24,
+    9.44,
+    9.64,
+    9.84,
+    10.04,
+    10.24,
+    10.44,
+    10.64,
+    10.84,
+    11.04,
+    11.24,
+    11.44,
+    11.64,
+    11.84,
+    12.04,
+    12.24,
+    12.44,
+    12.64,
+    12.84,
+    13.04,
+    13.24,
+    13.44,
+    13.64,
+    13.84,
+    14.04,
+    14.24,
+    14.44,
+    14.64,
+    14.84,
+    15.04,
+    15.24,
+    15.44,
+    15.64,
+    15.84,
+    16.04,
+    16.24,
+    16.44,
+    16.64,
+    16.84,
+    17.04,
+    17.24,
+    17.44,
+    17.64,
+    17.84,
+    18.04,
+    18.24,
+    18.44,
+    18.64,
+    18.84,
+    19.04,
+    19.24,
+    19.44,
+    19.64,
+    19.84,
+    20.04,
+    20.24,
+    20.44,
+    20.64,
+    20.84,
+    21.04,
+    21.24,
+    21.44,
+    21.64,
+    21.84,
+    22.04,
+    22.24,
+    22.44,
+    22.64,
+    22.84,
+    23.04,
+    23.24,
+    23.44,
+    23.64,
+    23.84,
+    24.04,
+    24.24,
+    24.44,
+    24.64,
+    24.84,
+    25.04,
+    25.24,
+    25.44,
+    25.64,
+    25.84,
+    26.04,
+    26.24,
+    26.44,
+    26.64,
+    26.84,
+    27.04,
+    27.24,
+    27.44,
+    27.64,
+    27.84,
+    28.04,
+    28.24,
+    28.44,
+    28.64,
+    28.84,
+    29.04,
+    29.24,
+    29.44,
+    29.64,
+    29.84,
+    30.04,
+    30.24,
+    30.44
+  ],
+  "reportedTotalLayers": 153,
+  "reportedLayers": [
+    {
+      "reportedLayer": 1,
+      "objectTopZMm": 0.24
+    },
+    {
+      "reportedLayer": 2,
+      "objectTopZMm": 0.44
+    },
+    {
+      "reportedLayer": 3,
+      "objectTopZMm": 0.64
+    },
+    {
+      "reportedLayer": 4,
+      "objectTopZMm": 0.84
+    },
+    {
+      "reportedLayer": 5,
+      "objectTopZMm": 1.04
+    },
+    {
+      "reportedLayer": 6,
+      "objectTopZMm": 1.24
+    },
+    {
+      "reportedLayer": 7,
+      "objectTopZMm": 1.44
+    },
+    {
+      "reportedLayer": 8,
+      "objectTopZMm": 1.64
+    },
+    {
+      "reportedLayer": 9,
+      "objectTopZMm": 1.84
+    },
+    {
+      "reportedLayer": 10,
+      "objectTopZMm": 2.04
+    },
+    {
+      "reportedLayer": 11,
+      "objectTopZMm": 2.24
+    },
+    {
+      "reportedLayer": 12,
+      "objectTopZMm": 2.44
+    },
+    {
+      "reportedLayer": 13,
+      "objectTopZMm": 2.64
+    },
+    {
+      "reportedLayer": 14,
+      "objectTopZMm": 2.84
+    },
+    {
+      "reportedLayer": 15,
+      "objectTopZMm": 3.04
+    },
+    {
+      "reportedLayer": 16,
+      "objectTopZMm": 3.24
+    },
+    {
+      "reportedLayer": 17,
+      "objectTopZMm": 3.44
+    },
+    {
+      "reportedLayer": 18,
+      "objectTopZMm": 3.64
+    },
+    {
+      "reportedLayer": 19,
+      "objectTopZMm": 3.84
+    },
+    {
+      "reportedLayer": 20,
+      "objectTopZMm": 4.04
+    },
+    {
+      "reportedLayer": 21,
+      "objectTopZMm": 4.24
+    },
+    {
+      "reportedLayer": 22,
+      "objectTopZMm": 4.44
+    },
+    {
+      "reportedLayer": 23,
+      "objectTopZMm": 4.64
+    },
+    {
+      "reportedLayer": 24,
+      "objectTopZMm": 4.84
+    },
+    {
+      "reportedLayer": 25,
+      "objectTopZMm": 5.04
+    },
+    {
+      "reportedLayer": 26,
+      "objectTopZMm": 5.24
+    },
+    {
+      "reportedLayer": 27,
+      "objectTopZMm": 5.44
+    },
+    {
+      "reportedLayer": 28,
+      "objectTopZMm": 5.64
+    },
+    {
+      "reportedLayer": 29,
+      "objectTopZMm": 5.84
+    },
+    {
+      "reportedLayer": 30,
+      "objectTopZMm": 6.04
+    },
+    {
+      "reportedLayer": 31,
+      "objectTopZMm": 6.24
+    },
+    {
+      "reportedLayer": 32,
+      "objectTopZMm": 6.44
+    },
+    {
+      "reportedLayer": 33,
+      "objectTopZMm": 6.64
+    },
+    {
+      "reportedLayer": 34,
+      "objectTopZMm": 6.84
+    },
+    {
+      "reportedLayer": 35,
+      "objectTopZMm": 7.04
+    },
+    {
+      "reportedLayer": 36,
+      "objectTopZMm": 7.24
+    },
+    {
+      "reportedLayer": 37,
+      "objectTopZMm": 7.44
+    },
+    {
+      "reportedLayer": 38,
+      "objectTopZMm": 7.64
+    },
+    {
+      "reportedLayer": 39,
+      "objectTopZMm": 7.84
+    },
+    {
+      "reportedLayer": 40,
+      "objectTopZMm": 8.04
+    },
+    {
+      "reportedLayer": 41,
+      "objectTopZMm": 8.24
+    },
+    {
+      "reportedLayer": 42,
+      "objectTopZMm": 8.44
+    },
+    {
+      "reportedLayer": 43,
+      "objectTopZMm": 8.64
+    },
+    {
+      "reportedLayer": 44,
+      "objectTopZMm": 8.84
+    },
+    {
+      "reportedLayer": 45,
+      "objectTopZMm": 9.04
+    },
+    {
+      "reportedLayer": 46,
+      "objectTopZMm": 9.24
+    },
+    {
+      "reportedLayer": 47,
+      "objectTopZMm": 9.44
+    },
+    {
+      "reportedLayer": 48,
+      "objectTopZMm": 9.64
+    },
+    {
+      "reportedLayer": 49,
+      "objectTopZMm": 9.84
+    },
+    {
+      "reportedLayer": 50,
+      "objectTopZMm": 10.04
+    },
+    {
+      "reportedLayer": 51,
+      "objectTopZMm": 10.24
+    },
+    {
+      "reportedLayer": 52,
+      "objectTopZMm": 10.44
+    },
+    {
+      "reportedLayer": 53,
+      "objectTopZMm": 10.64
+    },
+    {
+      "reportedLayer": 54,
+      "objectTopZMm": 10.84
+    },
+    {
+      "reportedLayer": 55,
+      "objectTopZMm": 11.04
+    },
+    {
+      "reportedLayer": 56,
+      "objectTopZMm": 11.24
+    },
+    {
+      "reportedLayer": 57,
+      "objectTopZMm": 11.44
+    },
+    {
+      "reportedLayer": 58,
+      "objectTopZMm": 11.64
+    },
+    {
+      "reportedLayer": 59,
+      "objectTopZMm": 11.84
+    },
+    {
+      "reportedLayer": 60,
+      "objectTopZMm": 12.04
+    },
+    {
+      "reportedLayer": 61,
+      "objectTopZMm": 12.24
+    },
+    {
+      "reportedLayer": 62,
+      "objectTopZMm": 12.44
+    },
+    {
+      "reportedLayer": 63,
+      "objectTopZMm": 12.64
+    },
+    {
+      "reportedLayer": 64,
+      "objectTopZMm": 12.84
+    },
+    {
+      "reportedLayer": 65,
+      "objectTopZMm": 13.04
+    },
+    {
+      "reportedLayer": 66,
+      "objectTopZMm": 13.24
+    },
+    {
+      "reportedLayer": 67,
+      "objectTopZMm": 13.44
+    },
+    {
+      "reportedLayer": 68,
+      "objectTopZMm": 13.64
+    },
+    {
+      "reportedLayer": 69,
+      "objectTopZMm": 13.84
+    },
+    {
+      "reportedLayer": 70,
+      "objectTopZMm": 14.04
+    },
+    {
+      "reportedLayer": 71,
+      "objectTopZMm": 14.24
+    },
+    {
+      "reportedLayer": 72,
+      "objectTopZMm": 14.44
+    },
+    {
+      "reportedLayer": 73,
+      "objectTopZMm": 14.64
+    },
+    {
+      "reportedLayer": 74,
+      "objectTopZMm": 14.84
+    },
+    {
+      "reportedLayer": 75,
+      "objectTopZMm": 15.04
+    },
+    {
+      "reportedLayer": 76,
+      "objectTopZMm": 15.24
+    },
+    {
+      "reportedLayer": 77,
+      "objectTopZMm": 15.44
+    },
+    {
+      "reportedLayer": 78,
+      "objectTopZMm": 15.64
+    },
+    {
+      "reportedLayer": 79,
+      "objectTopZMm": 15.84
+    },
+    {
+      "reportedLayer": 80,
+      "objectTopZMm": 16.04
+    },
+    {
+      "reportedLayer": 81,
+      "objectTopZMm": 16.24
+    },
+    {
+      "reportedLayer": 82,
+      "objectTopZMm": 16.44
+    },
+    {
+      "reportedLayer": 83,
+      "objectTopZMm": 16.64
+    },
+    {
+      "reportedLayer": 84,
+      "objectTopZMm": 16.84
+    },
+    {
+      "reportedLayer": 85,
+      "objectTopZMm": 17.04
+    },
+    {
+      "reportedLayer": 86,
+      "objectTopZMm": 17.24
+    },
+    {
+      "reportedLayer": 87,
+      "objectTopZMm": 17.44
+    },
+    {
+      "reportedLayer": 88,
+      "objectTopZMm": 17.64
+    },
+    {
+      "reportedLayer": 89,
+      "objectTopZMm": 17.84
+    },
+    {
+      "reportedLayer": 90,
+      "objectTopZMm": 18.04
+    },
+    {
+      "reportedLayer": 91,
+      "objectTopZMm": 18.24
+    },
+    {
+      "reportedLayer": 92,
+      "objectTopZMm": 18.44
+    },
+    {
+      "reportedLayer": 93,
+      "objectTopZMm": 18.64
+    },
+    {
+      "reportedLayer": 94,
+      "objectTopZMm": 18.84
+    },
+    {
+      "reportedLayer": 95,
+      "objectTopZMm": 19.04
+    },
+    {
+      "reportedLayer": 96,
+      "objectTopZMm": 19.24
+    },
+    {
+      "reportedLayer": 97,
+      "objectTopZMm": 19.44
+    },
+    {
+      "reportedLayer": 98,
+      "objectTopZMm": 19.64
+    },
+    {
+      "reportedLayer": 99,
+      "objectTopZMm": 19.84
+    },
+    {
+      "reportedLayer": 100,
+      "objectTopZMm": 20.04
+    },
+    {
+      "reportedLayer": 101,
+      "objectTopZMm": 20.24
+    },
+    {
+      "reportedLayer": 102,
+      "objectTopZMm": 20.44
+    },
+    {
+      "reportedLayer": 103,
+      "objectTopZMm": 20.64
+    },
+    {
+      "reportedLayer": 104,
+      "objectTopZMm": 20.84
+    },
+    {
+      "reportedLayer": 105,
+      "objectTopZMm": 21.04
+    },
+    {
+      "reportedLayer": 106,
+      "objectTopZMm": 21.24
+    },
+    {
+      "reportedLayer": 107,
+      "objectTopZMm": 21.44
+    },
+    {
+      "reportedLayer": 108,
+      "objectTopZMm": 21.64
+    },
+    {
+      "reportedLayer": 109,
+      "objectTopZMm": 21.84
+    },
+    {
+      "reportedLayer": 110,
+      "objectTopZMm": 22.04
+    },
+    {
+      "reportedLayer": 111,
+      "objectTopZMm": 22.24
+    },
+    {
+      "reportedLayer": 112,
+      "objectTopZMm": 22.44
+    },
+    {
+      "reportedLayer": 113,
+      "objectTopZMm": 22.64
+    },
+    {
+      "reportedLayer": 114,
+      "objectTopZMm": 22.84
+    },
+    {
+      "reportedLayer": 115,
+      "objectTopZMm": 23.04
+    },
+    {
+      "reportedLayer": 116,
+      "objectTopZMm": 23.24
+    },
+    {
+      "reportedLayer": 117,
+      "objectTopZMm": 23.44
+    },
+    {
+      "reportedLayer": 118,
+      "objectTopZMm": 23.64
+    },
+    {
+      "reportedLayer": 119,
+      "objectTopZMm": 23.84
+    },
+    {
+      "reportedLayer": 120,
+      "objectTopZMm": 24.04
+    },
+    {
+      "reportedLayer": 121,
+      "objectTopZMm": 24.24
+    },
+    {
+      "reportedLayer": 122,
+      "objectTopZMm": 24.44
+    },
+    {
+      "reportedLayer": 123,
+      "objectTopZMm": 24.64
+    },
+    {
+      "reportedLayer": 124,
+      "objectTopZMm": 24.84
+    },
+    {
+      "reportedLayer": 125,
+      "objectTopZMm": 25.04
+    },
+    {
+      "reportedLayer": 126,
+      "objectTopZMm": 25.24
+    },
+    {
+      "reportedLayer": 127,
+      "objectTopZMm": 25.44
+    },
+    {
+      "reportedLayer": 128,
+      "objectTopZMm": 25.64
+    },
+    {
+      "reportedLayer": 129,
+      "objectTopZMm": 25.84
+    },
+    {
+      "reportedLayer": 130,
+      "objectTopZMm": 26.04
+    },
+    {
+      "reportedLayer": 131,
+      "objectTopZMm": 26.24
+    },
+    {
+      "reportedLayer": 132,
+      "objectTopZMm": 26.44
+    },
+    {
+      "reportedLayer": 133,
+      "objectTopZMm": 26.64
+    },
+    {
+      "reportedLayer": 134,
+      "objectTopZMm": 26.84
+    },
+    {
+      "reportedLayer": 135,
+      "objectTopZMm": 27.04
+    },
+    {
+      "reportedLayer": 136,
+      "objectTopZMm": 27.24
+    },
+    {
+      "reportedLayer": 137,
+      "objectTopZMm": 27.44
+    },
+    {
+      "reportedLayer": 138,
+      "objectTopZMm": 27.64
+    },
+    {
+      "reportedLayer": 139,
+      "objectTopZMm": 27.84
+    },
+    {
+      "reportedLayer": 140,
+      "objectTopZMm": 28.04
+    },
+    {
+      "reportedLayer": 141,
+      "objectTopZMm": 28.24
+    },
+    {
+      "reportedLayer": 142,
+      "objectTopZMm": 28.44
+    },
+    {
+      "reportedLayer": 143,
+      "objectTopZMm": 28.64
+    },
+    {
+      "reportedLayer": 144,
+      "objectTopZMm": 28.84
+    },
+    {
+      "reportedLayer": 145,
+      "objectTopZMm": 29.04
+    },
+    {
+      "reportedLayer": 146,
+      "objectTopZMm": 29.24
+    },
+    {
+      "reportedLayer": 147,
+      "objectTopZMm": 29.44
+    },
+    {
+      "reportedLayer": 148,
+      "objectTopZMm": 29.64
+    },
+    {
+      "reportedLayer": 149,
+      "objectTopZMm": 29.84
+    },
+    {
+      "reportedLayer": 150,
+      "objectTopZMm": 30.04
+    },
+    {
+      "reportedLayer": 151,
+      "objectTopZMm": 30.24
+    },
+    {
+      "reportedLayer": 152,
+      "objectTopZMm": 30.44
+    }
+  ],
+  "layers": 152,
+  "dimensionsMm": [
+    68.18,
+    95.28,
+    30.44
+  ],
+  "uniqueDimensionsMm": [
+    33.28,
+    89.73,
+    30.44
+  ],
+  "hasPurgeTower": true,
+  "dimensionsWithTowerMm": [
+    94.14,
+    163.86,
+    30.44
+  ],
+  "uniqueDimensionsWithTowerMm": [
+    59.23,
+    158.31,
+    30.44
+  ],
+  "purgeTower": {
+    "segments": 52777,
+    "boundsMm": {
+      "min": [
+        159.813,
+        215.561,
+        0
+      ],
+      "max": [
+        188.569,
+        246.213,
+        27.04
+      ]
+    }
+  },
+  "filaments": [
+    {
+      "tool": 0,
+      "color": "#5B5C5A",
+      "segments": 46362
+    },
+    {
+      "tool": 1,
+      "color": "#FFFFFF",
+      "segments": 323661
+    }
+  ],
+  "excludedPrimeTowerSegments": 52777
+}

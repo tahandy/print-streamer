@@ -1,0 +1,400 @@
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import http from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { createHash } from 'node:crypto';
+import test from 'node:test';
+import { createApp } from './index.mjs';
+import { createPrinterStatus, normalizePrinter } from './printer.mjs';
+
+async function start(server) {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return 'http://127.0.0.1:' + server.address().port;
+}
+
+async function close(server) {
+  if (!server.listening) return;
+  const done = once(server, 'close');
+  server.close();
+  server.closeAllConnections();
+  await done;
+}
+
+async function app(t, options = {}) {
+  const root = await mkdtemp(join(tmpdir(), 'print-streamer-test-'));
+  const dataDir = join(root, 'data');
+  const distDir = join(root, 'dist');
+  await mkdir(distDir);
+  await writeFile(join(distDir, 'index.html'), '<title>Scene</title>');
+  const config = { dataDir, distDir, ...options };
+  const server = createApp(config);
+  const url = await start(server);
+  t.after(async () => {
+    await close(server);
+    await rm(root, { force: true, recursive: true });
+  });
+  return { server, url, config, api: (path, options) => fetch(url + path, options) };
+}
+
+const write = (method, value, headers = {}) => ({
+  method, headers: { 'Content-Type': 'application/json', ...headers },
+  body: JSON.stringify(value),
+});
+
+test('drafts and published revisions stay independent and survive restart', async t => {
+  const { api, server, config } = await app(t);
+  const scene = { name: 'Live scene', widgets: [{ type: 'model' }] };
+  assert.deepEqual(await (await api('/api/published')).json(), { scene: null, revision: 0 });
+  assert.equal((await api('/api/published', write('POST', { revision: 0 }))).status, 409);
+  const race = await Promise.all([
+    api('/api/draft', write('PUT', { revision: 0, scene })),
+    api('/api/draft', write('PUT', { revision: 0, scene })),
+  ]);
+  assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+  assert.equal((await (await api('/api/published')).json()).scene, null);
+  assert.equal((await api('/api/published', write('POST', { revision: 0 }))).status, 409);
+  assert.deepEqual(await (await api('/api/published', write('POST', { revision: 1 }))).json(), { revision: 1, scene });
+  const first = await api('/api/published');
+  const check = await api('/api/published', { headers: { 'If-None-Match': first.headers.get('etag') } });
+  assert.equal(check.status, 304);
+  assert.equal(await check.text(), '');
+  assert.deepEqual(await (await api('/api/draft', write('PUT', { revision: 1, scene: { name: 'Private edit' } }))).json(), {
+    revision: 2, scene: { name: 'Private edit' },
+  });
+  await close(server);
+  const reopened = createApp(config);
+  const url = await start(reopened);
+  try {
+    assert.deepEqual(await (await fetch(url + '/api/published')).json(), { revision: 1, scene });
+    assert.equal((await (await fetch(url + '/api/draft')).json()).scene.name, 'Private edit');
+    assert.equal(JSON.parse(await readFile(join(config.dataDir, 'published.json'), 'utf8')).revision, 1);
+  } finally { await close(reopened); }
+});
+
+test('LAN readers get only the published scene and local writes require same origin', async t => {
+  const { api, url } = await app(t);
+  // Browser-compatible fetch controls Host itself. Use an HTTP client to
+  // simulate opening the origin under its LAN address from this test host.
+  function viaLan(path, method = 'GET') {
+    return new Promise((resolve, reject) => {
+      const req = http.request(url + path, { method, headers: { Host: '192.168.1.42:4173' } }, res => {
+        res.resume();
+        resolve(res);
+      });
+      req.on('error', reject);
+      req.end();
+    });
+  }
+  assert.equal((await viaLan('/api/published')).statusCode, 200);
+  assert.equal((await viaLan('/live')).statusCode, 200);
+  assert.equal((await viaLan('/')).headers.location, '/live');
+  for (const path of ['/api/draft', '/preview', '/editor']) {
+    assert.equal((await viaLan(path)).statusCode, 403);
+  }
+  assert.equal((await viaLan('/api/published', 'POST')).statusCode, 403);
+  assert.equal((await api('/api/draft', write('PUT', { revision: 0, scene: {} }, { Origin: 'http://example.com' }))).status, 403);
+  assert.equal((await api('/api/draft', write('PUT', { revision: 0, scene: [] }))).status, 400);
+  assert.equal((await api('/api/draft', { method: 'PUT', body: 'bad' })).status, 415);
+  assert.equal((await api('/api/draft', { method: 'DELETE' })).status, 405);
+  assert.equal((await api('/api/unconfigured')).status, 404);
+  assert.equal((await api('/%2e%2e%2fserver%2findex.mjs')).status, 404);
+});
+
+test('interrupted or invalid camera responds promptly with 502', async t => {
+  const delayed = http.createServer((_request, _response) => {});
+  const upstream = await start(delayed);
+  const { api } = await app(t, { cameraUrl: upstream + '/?action=stream', cameraTimeout: 100 });
+  try {
+    assert.equal((await api('/api/camera')).status, 502);
+    delayed.removeAllListeners('request');
+    delayed.on('request', (_request, response) => response.end('wrong format'));
+    assert.equal((await api('/api/camera')).status, 502);
+  } finally { await close(delayed); }
+});
+
+test('LAN replay access follows the published camera mode independently of draft edits', async t => {
+  const moonraker = {fetcher: async () => new Response('{}', { status: 503 })};
+  const {api, url} = await app(t, {moonraker});
+  const widget = {type: 'camera', visible: true, cameraMode: 'layer-lapse'};
+  const scene = {widgets: [widget]};
+  const manifest = '/api/layer-lapse', frame = manifest + '/frames/unknown/1.jpg';
+  const lan = path => new Promise((resolve, reject) => {
+    http.get(url + path, {headers: {Host: '192.168.1.42'}}, res => {res.resume(); resolve(res.statusCode);}).on('error', reject);
+  });
+  assert.equal((await api('/api/draft', write('PUT', {revision: 0, scene}))).status, 200);
+  assert.equal(await lan(manifest), 403);
+  assert.equal(await lan(frame), 403);
+  const local = await api(manifest);
+  assert.deepEqual((await local.json()).frames, []);
+  assert.equal((await api('/api/published', write('POST', {revision: 1}))).status, 200);
+  assert.equal(await lan(manifest), 200);
+  assert.equal(await lan(frame), 404);
+  assert.equal((await api(manifest, {method: 'POST'})).status, 405);
+  assert.equal((await api('/api/draft', write('PUT', {revision: 1, scene: {widgets: [{...widget, visible: false}]}}))).status, 200);
+  assert.equal(await lan(manifest), 200);
+  assert.equal((await api('/api/published', write('POST', {revision: 2}))).status, 200);
+  assert.equal(await lan(manifest), 403);
+});
+
+test('multiple camera viewers share a socket and late viewers receive a full multipart frame', async t => {
+  let connections = 0;
+  let incomingPath;
+  const webcam = http.createServer((req, res) => {
+    connections++;
+    incomingPath = req.url;
+    res.setHeader('Content-Type', 'multipart/x-mixed-replace; boundary=frame');
+    res.write('--frame\r\nContent-Type: image/jpeg\r\n\r\ninitial image');
+    const timer = setInterval(() => {
+      res.write('\r\n--fr');
+      setImmediate(() => res.write('ame\r\nContent-Type: image/jpeg\r\n\r\nnext image'));
+    }, 30);
+    res.on('close', () => clearInterval(timer));
+  });
+  const upstream = await start(webcam);
+  const { api, server } = await app(t, { cameraUrl: upstream + '/?action=stream' });
+  const a = new AbortController(), b = new AbortController();
+  try {
+    const first = await api('/api/camera', { signal: a.signal });
+    const firstRead = await first.body.getReader().read();
+    assert.match(Buffer.from(firstRead.value).toString(), /^--frame\r\n/);
+    const second = await api('/api/camera?url=http://unused.example', { signal: b.signal });
+    const secondRead = await second.body.getReader().read();
+    assert.match(Buffer.from(secondRead.value).toString(), /^--frame\r\n/);
+    assert.equal(incomingPath, '/?action=stream');
+    assert.equal(connections, 1);
+  } finally {
+    a.abort();
+    b.abort();
+    await close(server);
+    await close(webcam);
+  }
+});
+
+test('Creator 5 physical tool, mapped AFC target and job metadata retain their distinct meanings', () => {
+  const objects = {
+    toolhead: { extruder: 'extruder3' },
+    webhooks: { state: 'ready' },
+    creator5_toolchanger: { active_tool: null, busy: false, sensor_error: null },
+    AFC: { current_state: 'Idle', next_lane: null, current_toolchange: 3, number_of_toolchanges: 9 },
+    'AFC_lane extruder2': { map: ['T3', 'T7'], current_map: 'T7' },
+    print_stats: { filename: 'prints/dragon.gcode', state: 'printing', print_duration: 600,
+      filament_used: 2300, info: { current_layer: 0, total_layer: 31 } },
+    display_status: { progress: 0.25 }, virtual_sdcard: { progress: 0.21 },
+    extruder: { temperature: 203, target: 205 }, 'heater_generic chamber_heater': { temperature: 30, target: 0 },
+    'temperature_sensor extruder_servo_value': { temperature: 1500 },
+  };
+  const read = () => normalizePrinter(objects, 'c5pi', 'ready', '2026-11-29T00:00:00Z');
+  assert.deepEqual(read().printer, {
+    name: 'c5pi', state: 'ready', activeTool: null, toolMounted: false, toolChanging: false,
+    tools: ['T0','T1','T2','T3'].map(id => ({id, color:null, material:null})),
+    toolChangePhase: 'Idle', toolChangeCount: 3, totalToolChanges: 9, targetTool: null,
+  });
+  assert.deepEqual(read().job, {
+    name: 'dragon.gcode', filePath:'prints/dragon.gcode', sessionId:null, state: 'printing',
+    sourceSha256: null, progress: 25, elapsedSeconds: 600, remainingSeconds: 1800,
+    filamentMm: 2300, currentLayer: 0, totalLayers: 31,
+  });
+  assert.deepEqual(read().temperatures, [
+    { name: 'T0 nozzle', id: 'extruder', current: 203, target: 205 },
+    { name: 'Chamber', id: 'heater_generic chamber_heater', current: 30, target: 0 },
+  ]);
+  objects.creator5_toolchanger.active_tool = 0;
+  objects.creator5_toolchanger.busy = true;
+  objects.AFC.next_lane = 'extruder2';
+  objects.AFC.current_state = 'Unloading';
+  assert.equal(read().printer.activeTool, 'T0');
+  assert.equal(read().printer.toolMounted, true);
+  assert.equal(read().printer.toolChanging, true);
+  assert.equal(read().printer.targetTool, 'T7');
+  assert.equal(read().printer.toolChangePhase, 'Unloading');
+  objects.creator5_toolchanger.sensor_error = 'Conflicting sensors';
+  assert.equal(read().printer.activeTool, null);
+  assert.equal(read().printer.toolMounted, null);
+  delete objects.creator5_toolchanger;
+  delete objects.AFC;
+  delete objects.print_stats.info;
+  assert.equal(read().printer.toolChanging, null);
+  assert.equal(read().printer.activeTool, 'T3');
+  assert.equal(read().job.currentLayer, null);
+  assert.equal(read().job.totalLayers, null);
+});
+
+test('LAN printer status shares one demand poll, filters query objects and never accepts control requests', async t => {
+  const paths = [];
+  const methods = [];
+  const upstream = http.createServer((req, res) => {
+    const path = new URL(req.url, 'http://localhost');
+    paths.push(path);
+    methods.push(req.method);
+    const fixtures = {
+      '/printer/info': { hostname: 'test-printer', state: 'ready' },
+      '/printer/objects/list': { objects: ['gcode', 'print_stats', 'gcode_macro CHANGE_TOOL',
+        'temperature_sensor adc_current_value', 'heater_bed', 'extruder1'] },
+      '/printer/objects/query': { status: { heater_bed: { temperature: 25, target: 0 },
+        extruder1: { temperature: 28, target: 0 }, print_stats: { state: 'standby' } } },
+    };
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ result: fixtures[path.pathname] }));
+  });
+  const moonrakerUrl = await start(upstream);
+  try {
+    const { api } = await app(t, { moonraker: { url: moonrakerUrl } });
+    const values = await Promise.all(Array.from({ length: 6 }, () =>
+      api('/api/printer-status?host=ignored.example&method=printer.gcode.script').then(r => r.json())));
+    assert.ok(values.every(value => value.connected && value.printer.name === 'test-printer'));
+    const rejects = await api('/api/printer-status', write('POST', {}));
+    assert.equal(rejects.status, 405);
+    assert.equal(paths.length, 3);
+    assert.ok(methods.every(method => method === 'GET'));
+    assert.deepEqual([...paths.find(path => path.pathname.endsWith('/query')).searchParams.keys()],
+      ['print_stats', 'heater_bed', 'extruder1']);
+  } finally { await close(upstream); }
+});
+
+test('stale telemetry keeps the last good timestamp, reconnects, and clears obsolete values', async () => {
+  let time = 2000;
+  let httpStatus = 403;
+  let missingSensor = false;
+  const status = createPrinterStatus({ now: () => time, fetcher: async url => {
+    if (httpStatus !== 200) return new Response('', { status: httpStatus });
+    const fixtures = {
+      '/printer/info': { hostname: 'c5pi', state: 'ready' },
+      '/printer/objects/list': { objects: ['webhooks', 'print_stats', 'extruder'] },
+      '/printer/objects/query': { status: {
+        webhooks: { state: 'ready' }, print_stats: { state: 'standby' },
+        ...(missingSensor ? {} : { extruder: { temperature: 29, target: 0 } }),
+      } },
+    };
+    return Response.json({ result: fixtures[url.pathname] });
+  } });
+  const denied = await status();
+  assert.equal(denied.connected, false);
+  assert.match(denied.error, /denied/);
+  assert.equal(denied.updatedAt, null);
+  httpStatus = 200; time += 2000;
+  const good = await status();
+  assert.equal(good.connected, true);
+  assert.equal(good.temperatures[0].current, 29);
+  httpStatus = 503; time += 2000;
+  const stale = await status();
+  assert.equal(stale.connected, false);
+  assert.equal(stale.updatedAt, good.updatedAt);
+  assert.deepEqual(stale.temperatures, good.temperatures);
+  httpStatus = 200; missingSensor = true; time += 2000;
+  const back = await status();
+  assert.equal(back.connected, true);
+  assert.notEqual(back.updatedAt, good.updatedAt);
+  assert.deepEqual(back.temperatures, []);
+});
+
+function fileIdentityFixture(sourceSizeBytes) {
+  const fixture = { filename: '', modified: 1, size: sourceSizeBytes, online: true, state: 'printing',
+    metadataPaths: [], downloads: [], metadataAvailable: true };
+  const fetcher = async (url, options) => {
+    assert.equal(options.method, 'GET');
+    assert.equal(options.redirect, 'error');
+    if (!fixture.online) return new Response('', { status: 503 });
+    if (url.pathname === '/printer/info') return Response.json({ result: { state: 'ready' } });
+    if (url.pathname === '/printer/objects/list') return Response.json({ result: { objects: ['print_stats'] } });
+    if (url.pathname === '/server/history/list') return Response.json({ result: { jobs: [] } });
+    if (url.pathname === '/printer/objects/query') return Response.json({ result: { status: {
+      print_stats: { state: fixture.state, filename: fixture.filename, info: { current_layer: 7 } },
+    } } });
+    if (url.pathname === '/server/files/metadata') {
+      fixture.metadataPaths.push(url.searchParams.get('filename'));
+      if (!fixture.metadataAvailable) return new Response('', { status: 404 });
+      return Response.json({ result: { filename: fixture.filename, size: fixture.size, modified: fixture.modified } });
+    }
+    assert.ok(url.pathname.startsWith('/server/files/gcodes/'));
+    assert.equal(url.search, '');
+    assert.equal(url.hash, '');
+    return new Promise(resolve => fixture.downloads.push({
+      path: url.pathname, signal: options.signal, finish: data => resolve(new Response(data)),
+    }));
+  };
+  fixture.status = createPrinterStatus({ fetcher, interval: 0, sourceSizeBytes });
+  return fixture;
+}
+
+const digest = data => createHash('sha256').update(data).digest('hex');
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+test('hashes bytes once per path and metadata revision, even with aliases or same-size replacements', async () => {
+  const fixture = fileIdentityFixture(6);
+  fixture.filename = 'nested +/100% #?dragon.gcode';
+  const before = await fixture.status();
+  assert.equal(before.connected, true);
+  assert.equal(before.job.currentLayer, 7);
+  assert.equal(before.job.sourceSha256, null);
+  assert.equal(fixture.metadataPaths[0], fixture.filename);
+  assert.equal(fixture.downloads[0].path, '/server/files/gcodes/nested%20%2B/100%25%20%23%3Fdragon.gcode');
+  await Promise.all([fixture.status(), fixture.status()]);
+  assert.equal(fixture.downloads.length, 1);
+  fixture.downloads[0].finish('file A');
+  await tick();
+  assert.equal((await fixture.status()).job.sourceSha256, digest('file A'));
+  fixture.modified++;
+  assert.equal((await fixture.status()).job.sourceSha256, null);
+  fixture.downloads[1].finish('file B');
+  await tick();
+  assert.equal((await fixture.status()).job.sourceSha256, digest('file B'));
+  fixture.filename = 'renamed.gcode';
+  assert.equal((await fixture.status()).job.sourceSha256, null);
+  fixture.downloads[2].finish('file B');
+  await tick();
+  assert.equal((await fixture.status()).job.sourceSha256, digest('file B'));
+  fixture.online = false;
+  const stale = await fixture.status();
+  assert.equal(stale.connected, false);
+  assert.equal(stale.job.sourceSha256, null);
+});
+
+test('a late download never supplies a different job with the same basename or a replacement', async () => {
+  const fixture = fileIdentityFixture(6);
+  fixture.filename = 'a/dragon.gcode';
+  await fixture.status();
+  fixture.filename = 'b/dragon.gcode';
+  await fixture.status();
+  assert.equal(fixture.downloads[0].signal.aborted, true);
+  fixture.downloads[0].finish('file A');
+  await tick();
+  assert.equal((await fixture.status()).job.sourceSha256, null);
+  fixture.modified++;
+  await fixture.status();
+  assert.equal(fixture.downloads[1].signal.aborted, true);
+  fixture.downloads[2].finish('file C');
+  fixture.downloads[1].finish('file B');
+  await tick();
+  assert.equal((await fixture.status()).job.sourceSha256, digest('file C'));
+  fixture.state = 'standby';
+  assert.equal((await fixture.status()).job.sourceSha256, null);
+});
+
+test('unsafe paths, mismatched sizes, incomplete transfers and missing metadata keep identity unknown', async () => {
+  const fixture = fileIdentityFixture(6);
+  for (const path of ['/etc/x', 'C:\\files\\x', '\\\\host\\file', 'a//x', '../secret', 'a/./x',
+    'a/%252e%252e/x', 'a/%2Fetc/x', 'a/%255cserver/x', 'a/\u0000x', 'a/%2500x']) {
+    fixture.filename = path;
+    assert.equal((await fixture.status()).job.sourceSha256, null);
+  }
+  assert.equal(fixture.metadataPaths.length, 0);
+  assert.equal(fixture.downloads.length, 0);
+  fixture.filename = 'foreign.gcode';
+  fixture.size = 100000000;
+  await fixture.status();
+  assert.equal(fixture.downloads.length, 0);
+  fixture.size = 6;
+  await fixture.status();
+  fixture.downloads[0].finish('short');
+  await tick();
+  assert.equal((await fixture.status()).job.sourceSha256, null);
+  assert.equal(fixture.downloads.length, 1);
+  fixture.filename = 'missing.gcode';
+  fixture.metadataAvailable = false;
+  const live = await fixture.status();
+  assert.equal(live.connected, true);
+  assert.equal(live.job.sourceSha256, null);
+});

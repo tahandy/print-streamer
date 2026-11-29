@@ -1,0 +1,85 @@
+@import '@fontsource/barlow-condensed/latin-700.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+}
+
+:root {
+  font-family: 'Inter Variable', 'Segoe UI', sans-serif;
+  color: #f1f1ee;
+  color-scheme: dark;
+  font-synthesis: none;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select, textarea { font: inherit; }
+.scene-view {
+  position: relative; overflow: hidden; isolation: isolate; transform-origin: top left;
+  text-align: left; user-select: none; line-height: 1; color: #f7f4ef;
+}
+.scene-studio::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background-image: radial-gradient(ellipse at 71% 46%, #a3937036, #a3937000 51%),
+    linear-gradient(124deg, #ffffff04, transparent 42%, #00000050),
+    linear-gradient(#ddd6c906 1px, transparent 1px), linear-gradient(90deg, #ddd6c906 1px, transparent 1px);
+  background-size: auto, auto, 56px 56px, 56px 56px;
+}
+.scene-widget {
+  position: absolute; overflow: hidden; border-style: solid; line-height: 1;
+  margin: 0; touch-action: none; min-width: 0; min-height: 0;
+}
+.scene-image { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.scene-text { width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.08; font-weight: 650; }
+.font-display { font-family: 'Barlow Condensed', Impact, sans-serif; font-weight: 700; line-height: .89; letter-spacing: -.018em; }
+.font-mono, .scene-progress, .camera-caption, .camera-placeholder { font-family: 'IBM Plex Mono', Consolas, monospace; font-weight: 500; }
+.font-mono { letter-spacing: .09em; }
+.scene-camera { position: relative; height: 100%; background: #191c1b; }
+.camera-stream { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.camera-placeholder {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  flex-direction: column; gap: .65em; font-size: .68em; color: #a4aaa7;
+}
+.camera-caption {
+  display: flex; align-items: center; gap: .5em; position: absolute; bottom: .65em; left: .75em;
+  font-size: .62em; line-height: 1.2; letter-spacing: .09em; color: white; background: #131513c9;
+  padding: .32em .46em; border-radius: .15em;
+}
+.camera-caption i { width: .42em; height: .42em; border-radius: 100%; background: #aaa69c; }
+.camera-caption i.live { background: #93dda4; }
+.scene-progress { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: .47em; }
+.scene-progress-label { display: flex; justify-content: space-between; align-items: baseline; gap: .7em; letter-spacing: .06em; }
+.scene-progress-label span { color: #ece8df; }
+.scene-progress-label strong { font-weight: 500; }
+.scene-progress-track { width: 100%; height: .22em; border-radius: .05em; background: #ffffff28; overflow: hidden; }
+.scene-progress-track > div { height: 100%; }
+.printer-widget {
+  width: 100%;
+  height: 100%;
+  padding: .35em .55em;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: .14em;
+  overflow: hidden;
+}
+.printer-widget-label, .printer-widget-detail {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-weight: 500;
+  font-size: .52em;
+  line-height: 1.25;
+}
+.printer-widget-label { opacity: .74; }
+.printer-widget strong { font-weight: 650; line-height: 1.14; }
+.printer-widget-detail { opacity: .82; }
+.broadcast { position: fixed; inset: 0; display: grid; place-items: center; background: transparent; overflow: hidden; }
+.broadcast-frame { position: relative; flex: none; overflow: hidden; }
+.app-message { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; padding: 30px;
+  background:#1a1c1d; color:#edece5; text-align: center; gap: 12px; }
+.app-message h1 { margin: 0; font-size: 22px; }
+.app-message p { margin: 0; color: #c8c8bd; max-width: 48ch; line-height: 1.5; }
+.app-message a { color: #ffa371; }

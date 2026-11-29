@@ -1,0 +1,9 @@
+node_modules/
+dist/
+data/
+.print-streamer/
+.local/
+.env
+/scenes/*.scene.zip
+*.log
+__pycache__/
