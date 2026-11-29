@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { atomicWrite, RequestError } from './store.mjs';
 
-function address(value, printer) {
+export function connectionAddress(value, printer) {
   const label = printer ? 'Moonraker' : 'camera';
   const text = typeof value === 'string' ? value.trim() : '';
   let url;
@@ -29,16 +29,16 @@ export function createConnections(directory, defaults, onChange) {
     if (error.code !== 'ENOENT') throw error;
     current = { ...defaults, revision: 0, cameraRevision: 0, printerRevision: 0 };
   }
-  current.moonrakerUrl = address(current.moonrakerUrl, true);
-  current.cameraUrl = address(current.cameraUrl, false);
+  current.moonrakerUrl = connectionAddress(current.moonrakerUrl, true);
+  current.cameraUrl = connectionAddress(current.cameraUrl, false);
   let pending = Promise.resolve();
 
   async function save(input) {
     if (input.revision !== current.revision) {
       throw new RequestError(409, 'Connections changed in another editor. Reload the addresses to continue.');
     }
-    const moonrakerUrl = address(input.moonrakerUrl, true);
-    const cameraUrl = address(input.cameraUrl, false);
+    const moonrakerUrl = connectionAddress(input.moonrakerUrl, true);
+    const cameraUrl = connectionAddress(input.cameraUrl, false);
     const revision = current.revision + 1;
     if (moonrakerUrl === current.moonrakerUrl && cameraUrl === current.cameraUrl) return current;
     const next = { revision, moonrakerUrl, cameraUrl,

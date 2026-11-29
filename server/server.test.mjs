@@ -96,6 +96,11 @@ test('LAN readers get only the published scene and local writes require same ori
   }
   assert.equal((await viaLan('/api/published', 'POST')).statusCode, 403);
   assert.equal((await viaLan('/api/connections', 'PUT')).statusCode, 403);
+  for (const path of ['/api/connections/test/moonraker', '/api/connections/test/camera']) {
+    assert.equal((await viaLan(path, 'POST')).statusCode, 403);
+    assert.equal((await api(path, write('POST', {}, { Origin: 'http://example.com' }))).status, 403);
+  }
+  assert.equal((await viaLan('/api/connections/test/camera/unused')).statusCode, 403);
   assert.equal((await api('/api/connections', write('PUT', {}, { Origin: 'http://example.com' }))).status, 403);
   assert.equal((await api('/api/draft', write('PUT', { revision: 0, scene: {} }, { Origin: 'http://example.com' }))).status, 403);
   assert.equal((await api('/api/draft', write('PUT', { revision: 0, scene: [] }))).status, 400);
@@ -156,6 +161,79 @@ test('editor connections validate, switch the active feeds, and survive restart 
     assert.deepEqual(await (await fetch(url + '/api/connections')).json(), expected);
     assert.equal((await (await fetch(url + '/api/printer-status')).json()).printer.name, '/second');
   } finally { await close(restarted); }
+});
+
+test('Moonraker test checks the candidate service, including when Klipper is offline', async t => {
+  const upstream = http.createServer((req, res) => {
+    switch (req.url) {
+      case '/candidate/server/info':
+        res.writeHead(200, {'content-type': 'application/json'});
+        res.end(JSON.stringify({result: {moonraker_version: 'v1-test', klippy_state: 'disconnected'}}));
+        break;
+      case '/denied/server/info': res.writeHead(401).end(); break;
+      case '/hang/server/info': break;
+      default: res.writeHead(200, {'content-type': 'application/json'}).end('{"result":{}}');
+    }
+  });
+  const host = await start(upstream);
+  t.after(() => close(upstream));
+  const { api, config } = await app(t, {moonraker: {timeout: 350}});
+  const initial = await (await api('/api/connections')).json();
+  const check = url => api('/api/connections/test/moonraker', write('POST', {url}));
+  const success = await check(host + '/candidate');
+  assert.equal(success.status, 200);
+  assert.deepEqual(await success.json(), {version: 'v1-test', klippyState: 'disconnected'});
+  assert.equal((await check('file:///bad')).status, 400);
+  assert.match((await (await check(host + '/denied')).json()).error, /denied/);
+  assert.match((await (await check(host + '/other')).json()).error, /Moonraker server information/);
+  assert.equal((await check(host + '/hang')).status, 504);
+  assert.deepEqual(await (await api('/api/connections')).json(), initial);
+  await assert.rejects(readFile(join(config.dataDir, 'connections.json')), {code: 'ENOENT'});
+});
+
+test('camera tests preview the unsaved feed and leave active viewers and settings intact', async t => {
+  const paths = [];
+  let signalClose;
+  const candidateClosed = new Promise(resolve => { signalClose = resolve; });
+  const webcam = http.createServer((req, res) => {
+    paths.push(req.url);
+    if (req.url === '/invalid') { res.end('not MJPEG'); return; }
+    res.setHeader('Content-Type', 'multipart/x-mixed-replace; boundary=frame');
+    const send = () => res.write('--frame\r\nContent-Type: image/jpeg\r\n\r\n' + req.url + '\r\n');
+    send();
+    const timer = setInterval(send, 30);
+    res.once('close', () => {
+      clearInterval(timer);
+      if (req.url === '/candidate?stream=1') signalClose();
+    });
+  });
+  const host = await start(webcam);
+  t.after(() => close(webcam));
+  const { api } = await app(t, { cameraUrl: host + '/saved' });
+  const initial = await (await api('/api/connections')).json();
+  const live = (await api('/api/camera')).body.getReader();
+  const issue = url => api('/api/connections/test/camera', write('POST', {url}));
+  const preview = async url => (await (await issue(url)).json()).previewUrl;
+  const next = async reader => Buffer.from((await reader.read()).value).toString();
+  try {
+    assert.match(await next(live), /saved/);
+    assert.equal((await issue('bad URL')).status, 400);
+    const resource = await preview(host + '/candidate?stream=1');
+    assert.doesNotMatch(resource, /candidate|stream=1/);
+    assert.deepEqual(paths, ['/saved']);
+    const reader = (await api(resource)).body.getReader();
+    assert.match(await next(reader), /candidate\?stream=1/);
+    assert.equal((await api(resource)).status, 404);
+    await reader.cancel();
+    await candidateClosed;
+    assert.equal((await api(await preview(host + '/invalid'))).status, 502);
+    const shared = (await api(await preview(initial.cameraUrl))).body.getReader();
+    assert.match(await next(shared), /saved/);
+    await shared.cancel();
+    assert.equal(paths.filter(p => p === '/saved').length, 1);
+    assert.match(await next(live), /saved/);
+    assert.deepEqual(await (await api('/api/connections')).json(), initial);
+  } finally { await live.cancel(); }
 });
 
 test('only changing the printer switches Layer-lapse away from the previous recording', async t => {

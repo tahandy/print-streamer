@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { networkInterfaces } from 'node:os';
 import { cameraUrl as defaultCameraUrl, createCameraRelay } from './camera.mjs';
 import { createConnections } from './connections.mjs';
+import { createCameraPreviews, testMoonraker } from './connection-tests.mjs';
 import { createLayerLapse } from './lapse.mjs';
 import { createPrinterStatus, printerUrl } from './printer.mjs';
 import { createSceneStore, RequestError } from './store.mjs';
@@ -143,6 +144,7 @@ export function createApp({
   distDir = join(projectRoot, 'dist'), cameraUrl, cameraTimeout, moonraker, lapsePollMs,
 } = {}) {
   const store = createSceneStore(dataDir);
+  const cameraPreviews = createCameraPreviews();
   const directory = resolve(distDir);
   const connections = createConnections(dataDir, {
     cameraUrl: cameraUrl ?? defaultCameraUrl, moonrakerUrl: moonraker?.url ?? printerUrl,
@@ -205,6 +207,23 @@ export function createApp({
           ? await connections.save(await readJson(request)) : connections.current;
         const { revision, moonrakerUrl, cameraUrl } = settings;
         json(response, 200, { revision, moonrakerUrl, cameraUrl });
+      } else if (path === '/api/connections/test/moonraker' || path === '/api/connections/test/camera') {
+        requireOperator(request);
+        method(request, response, ['POST']);
+        const { url } = await readJson(request);
+        if (path.endsWith('/camera')) {
+          json(response, 200, { previewUrl: cameraPreviews.issue(url) });
+        } else {
+          const controller = new AbortController();
+          response.once('close', () => controller.abort());
+          json(response, 200, await testMoonraker(url, controller.signal, moonraker));
+        }
+      } else if (path.startsWith('/api/connections/test/camera/')) {
+        requireOperator(request);
+        method(request, response, ['GET']);
+        const url = cameraPreviews.take(path.slice('/api/connections/test/camera/'.length));
+        const relay = url === connections.current.cameraUrl ? camera : createCameraRelay(url, cameraTimeout);
+        relay.add(response);
       } else if (path === '/api/camera') {
         method(request, response, ['GET', 'HEAD']);
         response.setHeader('X-Camera-Revision', String(connections.current.cameraRevision));
@@ -260,6 +279,7 @@ export function createApp({
   });
   server.once('listening', () => { void updateCapture(); });
   server.once('close', () => {
+    cameraPreviews.close();
     printerLifetime.abort();
     void lapse.close().catch(error => console.error('Layer-lapse shutdown:', error.message));
     camera.close();
