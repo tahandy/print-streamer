@@ -49,6 +49,7 @@ function validateScene(scene) {
     ids.add(widget.id);
     if (widget.w <= 0 || widget.h <= 0) invalid('size');
     if (!fraction(widget.opacity)) invalid('opacity');
+    if (widget.otherToolLayoutHeight !== undefined && !(Number.isFinite(widget.otherToolLayoutHeight) && widget.otherToolLayoutHeight > 0)) invalid('otherToolLayoutHeight');
     for (const key of ['borderWidth', 'radius', 'fontSize']) if (widget[key] < 0) invalid(key);
     for (const key of ['visible', 'locked', 'rotating']) if (typeof widget[key] !== 'boolean') invalid(key);
     for (const key of optionalFlags) if (widget[key] !== undefined && typeof widget[key] !== 'boolean') invalid(key);

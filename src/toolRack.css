@@ -9,9 +9,8 @@
   width: 100%;
   height: 100%;
   flex-direction: column;
-  justify-content: center;
-  gap: min(1.7cqw, 3.4cqh);
-  padding: min(2.2cqw, 5cqh) min(3cqw, 7cqh);
+  gap: min(.7cqw, 2cqh);
+  padding: min(.8cqw, 4cqh);
   overflow: hidden;
 }
 
@@ -23,8 +22,11 @@
 
 .tool-rack-slots {
   display: grid;
+  flex: 1;
+  min-height: 0;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.3cqw;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1cqw;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -36,12 +38,14 @@
   flex-direction: column;
   justify-content: center;
   gap: min(1cqw, 1.8cqh);
-  padding: min(1.4cqw, 3.2cqh) 1.7cqw;
+  padding: min(.8cqw, 3cqh) 1.7cqw;
   border: max(1px, .22cqw) solid color-mix(in srgb, currentColor 30%, transparent);
   border-radius: min(1.3cqw, 2.8cqh);
-  font-size: min(.92em, 4.6cqw, 14cqh);
+  font-size: min(.92em, 4.6cqw, 33cqh);
   line-height: 1.1;
 }
+
+.tool-rack:has(.tool-rack-status) li { font-size: min(.92em, 4.6cqw, 25cqh); }
 
 .tool-rack-slots li[data-target=true] {
   border-style: dashed;
@@ -86,6 +90,7 @@
 }
 
 .tool-rack-status {
-  font-size: min(.58em, 3.7cqw, 10cqh);
+  flex: none;
+  font-size: min(.58em, 3.7cqw, 17cqh);
   line-height: 1.15;
 }

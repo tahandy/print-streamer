@@ -7,7 +7,7 @@ import {
   Square, Trash2, Type, Undo2, UnlockKeyhole, Upload, Video, X, Film, Columns4, ScanLine,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { makeWidget } from './scene';
+import { makeWidget, toolLayoutSize } from './scene';
 import type { Scene, Widget, WidgetType } from './scene';
 import { SceneView } from './SceneView';
 import { XrayInspector } from './LayerXray';
@@ -342,7 +342,10 @@ export function Editor({ initialScene, saveDraft, publish }: Props) {
     const current = sceneRef.current;
     let widget: Widget;
     if (type === 'layer-lapse') widget = {...makeWidget('camera'), name: 'Layer-lapse', cameraMode: 'layer-lapse', replaySpan: 'whole'};
-    else if (type === 'tool-rack') widget = {...makeWidget('toolchange'), name: 'Tool rack', toolLayout: 'rack'};
+    else if (type === 'tool-rack') {
+      const tool = makeWidget('toolchange');
+      widget = {...tool, ...toolLayoutSize(tool, 'rack'), name: 'Tool rack'};
+    }
     else widget = makeWidget(type);
     commit({ ...current, widgets: [...current.widgets, widget] });
     select(widget.id);
@@ -762,7 +765,7 @@ export function Editor({ initialScene, saveDraft, publish }: Props) {
           {(selected.type === 'layers' || selected.type === 'toolchange') && <section className="ed-properties">
             <h3 className="ed-section-title">Moonraker</h3>
             {selected.type === 'toolchange' && <label className="ed-row ed-property-choice">Layout<select
-              value={selected.toolLayout ?? 'compact'} onChange={event => patch({toolLayout: event.target.value === 'rack' ? 'rack' : 'compact'})}>
+              value={selected.toolLayout ?? 'compact'} onChange={event => patch(toolLayoutSize(selected, event.target.value === 'rack' ? 'rack' : 'compact'))}>
               <option value="rack">Tool rack</option><option value="compact">Compact</option>
             </select></label>}
             <ColorField label="Text color" value={selected.color} set={color => patch({color})} />

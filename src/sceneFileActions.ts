@@ -1,13 +1,13 @@
 import { exportSceneFiles, importSceneFiles, MAX_PACKAGE_BYTES } from './scenePackage.mjs';
 import { packSceneZip, unpackSceneZip } from './sceneZip.mjs';
-import type { Scene } from './scene';
+import { fitLegacyToolRacks, type Scene } from './scene';
 
 export async function readSceneFile(file: File): Promise<Scene> {
   if (file.size > MAX_PACKAGE_BYTES) {
     throw new Error(`The scene package exceeds ${Math.floor(MAX_PACKAGE_BYTES / 1048576)} MiB.`);
   }
   const files = unpackSceneZip(new Uint8Array(await file.arrayBuffer()));
-  return importSceneFiles(async path => files.get(path) ?? null);
+  return fitLegacyToolRacks(await importSceneFiles(async path => files.get(path) ?? null));
 }
 
 function downloadName(name: string) {

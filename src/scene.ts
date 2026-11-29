@@ -30,6 +30,7 @@ export interface Widget {
   replaySeconds?: number;
   showCameraLabel?: boolean;
   toolLayout?: 'compact' | 'rack';
+  otherToolLayoutHeight?: number;
   hideDuplicates?: boolean;
   showPurgeTower?: boolean;
   ghostLayers?: boolean;
@@ -52,6 +53,25 @@ export interface Scene {
   background: string;
   widgets: Widget[];
   surface?: 'studio' | 'solid';
+}
+
+export function toolLayoutSize(widget: Widget, toolLayout: 'rack' | 'compact') {
+  // Remember each layout's authored height when switching between a tile row
+  // and the taller text widget. Never enlarge a smaller legacy rack on load.
+  const rowHeight = Math.min(widget.h, Math.max(16, Math.ceil(widget.w / 7)));
+  return {toolLayout, h:widget.otherToolLayoutHeight ?? (toolLayout === 'rack' ? rowHeight : widget.h),
+    otherToolLayoutHeight:widget.h};
+}
+
+export function fitLegacyToolRacks(scene: Scene): Scene {
+  const needsFit = (w: Widget) => w.type === 'toolchange' && w.toolLayout === 'rack' && w.otherToolLayoutHeight === undefined;
+  if (!scene.widgets.some(needsFit)) return scene;
+  return {...scene, widgets: scene.widgets.map(widget => {
+    if (!needsFit(widget)) return widget;
+    const fitted = {...widget, ...toolLayoutSize(widget, 'rack')};
+    // Keep the existing center, which is also the rotation pivot.
+    return {...fitted, y:widget.y + (widget.h - fitted.h) / 2};
+  })};
 }
 
 const defaults: Record<WidgetType, Partial<Widget>> = {

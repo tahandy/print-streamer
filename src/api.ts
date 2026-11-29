@@ -1,4 +1,4 @@
-import type { Scene } from './scene';
+import { fitLegacyToolRacks, type Scene } from './scene';
 
 export interface SceneRecord {
   revision: number;
@@ -16,7 +16,7 @@ async function unpack(response: Response): Promise<SceneRecord> {
       !(result.scene.width > 0 && result.scene.height > 0)))) {
     throw new Error('This scene format cannot be opened by this version of Print Streamer.');
   }
-  return result;
+  return result.scene ? {...result, scene:fitLegacyToolRacks(result.scene)} : result;
 }
 
 export async function getScene(which: 'draft' | 'published', etag?: string, signal?: AbortSignal) {

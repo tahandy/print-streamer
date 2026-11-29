@@ -37,7 +37,7 @@ test('stock and embedded artwork deduplicate, import independently and re-export
     widget('message', {type:'text', text:'{{job.title}}\n→', font:'mono', align:'center', src:'previous unused field'}),
     widget('cam', {type:'camera', crop:{x:0.2,y:0.1,width:0.8,height:0.4}, cameraMode:'layer-lapse', replaySpan:'recent',
       showCameraLabel:false, liveSeconds:8, replaySeconds:3}),
-    widget('status', {type:'toolchange', toolLayout:'rack', telemetrySource:'moonraker'}),
+    widget('status', {type:'toolchange', toolLayout:'rack', otherToolLayoutHeight:202, telemetrySource:'moonraker'}),
     widget('slice', {type:'xray', xrayZoom:4.25, xrayFocusX:0.32, xrayFocusY:0.71}),
   );
   const snapshot = structuredClone(source);
@@ -143,6 +143,7 @@ test('shape validation rejects ambiguous IDs, unsupported widget types and inval
       {align:'justify'}, {futureLayerOpacity:1.1}, {replaySeconds:0}, {crop:{x:0.7,y:0,width:0.7,height:1}},
       {xrayZoom:0}, {xrayFocusX:-0.1}, {xrayFocusY:1.5},
       {filamentXray:'yes'}, {xrayNormalTurns:0}, {xrayNormalTurns:1.5},
+      {otherToolLayoutHeight:0}, {otherToolLayoutHeight:'202'},
   ]) {
     const invalid = scene(img, widget('other', patch));
     await assert.rejects(importSceneFiles(async path => { assert.equal(path, 'scene.json'); return json(invalid); }), /Widget 2/);
