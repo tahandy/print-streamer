@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 export interface FilamentAssignment { sourceTool: number; lane: string; label: string; color: string | null }
 
 export interface PrinterStatus {
+  model?: {state:'idle' | 'ready' | 'preparing' | 'unavailable'; baseUrl?:string; message?:string};
   connected: boolean;
   updatedAt: string | null;
   error: string | null;

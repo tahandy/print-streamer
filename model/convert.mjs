@@ -24,9 +24,15 @@ for (const [, name, rest] of file.matchAll(/^EXCLUDE_OBJECT_DEFINE\s+NAME=(\S+)(
   if (polygon.length && polygon[0].every((v,i) => v === polygon.at(-1)[i])) polygon.pop();
   declared.set(name, newObject(name, polygon));
 }
-if (!declared.size || chosenObject && !declared.has(chosenObject)) throw new Error('Select an object declared by EXCLUDE_OBJECT_DEFINE.');
-const palette = file.match(/^; filament_colour = (.+)$/m)?.[1].trim().split(';');
-if (!palette || !palette.every(color => /^#[0-9a-f]{6}$/i.test(color))) throw new Error('Missing slicer filament palette.');
+if (chosenObject && !declared.has(chosenObject)) throw new Error('Select an object declared by EXCLUDE_OBJECT_DEFINE.');
+// Without object labels, keep the printable paths together as one plate. If
+// feature comments exist they also distinguish the model from the start purge.
+const unlabeled = declared.size === 0;
+const plate = newObject('Print plate');
+if (unlabeled) declared.set(plate.name, plate);
+const hasFeatures = /^;\s*(?:TYPE|FEATURE):/m.test(file);
+const palette = file.match(/^;\s*filament_colou?r\s*=\s*(.+)$/im)?.[1].trim().split(';').map(color => color.trim()) ?? [];
+if (!palette.every(color => /^#[0-9a-f]{6}$/i.test(color))) throw new Error('Invalid slicer filament palette.');
 
 const toolCounts = Array(palette.length).fill(0);
 const layers = new Set();
@@ -85,8 +91,10 @@ for (const raw of file.split(/\r?\n/)) {
     const excluded = towerRole ? role : 'WIPE_TOWER block';
     excludedTowerRoles.set(excluded, (excludedTowerRoles.get(excluded) ?? 0) + 1);
   }
-  if (!isTower && !active) { counts.outsideObjects++; continue; }
-  const object = isTower ? tower : declared.get(active);
+  if (!isTower && (unlabeled ? (hasFeatures && !role) || /^(?:custom|skirt|brim|prime line)/i.test(role) : !active)) {
+    counts.outsideObjects++; continue;
+  }
+  const object = isTower ? tower : unlabeled ? plate : declared.get(active);
   if (!object) throw new Error('Undeclared printing object: ' + active);
   if (!isTower && chosenObject && active !== chosenObject) {
     counts.otherObjects++;
@@ -94,7 +102,10 @@ for (const raw of file.split(/\r?\n/)) {
     continue;
   }
   if (Math.abs(startZ - z) > 0.003) throw new Error('Nonplanar object extrusion is unsupported.');
-  if (!palette[tool] || !(width > 0 && height > 0)) throw new Error('Invalid tool or extrusion dimensions.');
+  if (tool > 254 || !(width > 0 && height > 0)) throw new Error('Invalid tool or extrusion dimensions.');
+  // A slicer may omit the palette. A neutral preview can still be recolored
+  // by the active print's Fluidd assignments as soon as they are available.
+  while (tool >= palette.length) { palette.push('#B4B4B4'); toolCounts.push(0); }
   object.segments.push([startX, startY, x, y, z, width, height, tool, role]);
   const { min, max } = object;
   min[0] = Math.min(min[0], startX - width / 2, x - width / 2);

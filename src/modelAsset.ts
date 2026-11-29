@@ -1,20 +1,18 @@
 import type { Group, Mesh } from 'three';
 
-export const MODEL_URL = '/model/dragon.glb.gz';
-
 async function loadModel(url: string) {
   const [{ GLTFLoader }, response] = await Promise.all([
     import('three/addons/loaders/GLTFLoader.js'),
     fetch(url),
   ]);
-  if (!response.ok) throw new Error('Dragon model unavailable');
+  if (!response.ok) throw new Error('Print model unavailable');
   const data = await response.arrayBuffer();
   // Some static servers apply Content-Encoding themselves.
   const compressed = new Uint8Array(data)[0] === 0x1f;
   const glb = compressed
     ? await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
     : data;
-  return (await new GLTFLoader().parseAsync(glb, '/model/')).scene;
+  return (await new GLTFLoader().parseAsync(glb, url.slice(0, url.lastIndexOf('/') + 1))).scene;
 }
 
 // Editors may display the same widget in several places. Share immutable

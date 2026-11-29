@@ -1,4 +1,4 @@
-import { createReadStream, readFileSync } from 'node:fs';
+import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import http from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
@@ -9,6 +9,7 @@ import { createConnections } from './connections.mjs';
 import { createCameraPreviews, testMoonraker } from './connection-tests.mjs';
 import { createLayerLapse } from './lapse.mjs';
 import { createPrinterStatus, printerUrl } from './printer.mjs';
+import { createPrintModels } from './print-models.mjs';
 import { createSceneStore, RequestError } from './store.mjs';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -128,12 +129,6 @@ async function serveStatic(request, response, directory, pathname) {
   stream.pipe(response);
 }
 
-function modelSourceSize(directory) {
-  try {
-    return JSON.parse(readFileSync(join(directory, 'model', 'dragon.json'), 'utf8')).sourceSizeBytes;
-  } catch { return undefined; }
-}
-
 function hasLayerLapse(record) {
   return Array.isArray(record.scene?.widgets) && record.scene.widgets.some(widget =>
     widget?.visible === true && widget.type === 'camera' && widget.cameraMode === 'layer-lapse');
@@ -146,6 +141,7 @@ export function createApp({
   const store = createSceneStore(dataDir);
   const cameraPreviews = createCameraPreviews();
   const directory = resolve(distDir);
+  const models = createPrintModels(resolve(dataDir), directory);
   const connections = createConnections(dataDir, {
     cameraUrl: cameraUrl ?? defaultCameraUrl, moonrakerUrl: moonraker?.url ?? printerUrl,
   }, applyConnections);
@@ -157,7 +153,7 @@ export function createApp({
   function connectPrinter(url) {
     const { signal } = printerLifetime;
     const fetcher = moonraker?.fetcher ?? fetch;
-    return createPrinterStatus({ sourceSizeBytes: modelSourceSize(directory), ...moonraker, url,
+    return createPrinterStatus({ ...moonraker, url, models, lifetime:signal,
       fetcher: (input, options) => fetcher(input, { ...options, signal: AbortSignal.any([signal, options.signal]) }),
     });
   }
@@ -232,6 +228,10 @@ export function createApp({
       } else if (path === '/api/printer-status') {
         method(request, response, ['GET']);
         json(response, 200, await printerStatus());
+      } else if (path.startsWith('/api/models/')) {
+        const asset = models.assetPath(path);
+        if (!asset) throw new RequestError(404, 'Model asset unavailable.');
+        await serveStatic(request, response, models.directory, asset);
       } else if (path === '/api/layer-lapse' || path.startsWith('/api/layer-lapse/')) {
         method(request, response, ['GET']);
         if (!hasLayerLapse(await store.get('published'))) requireOperator(request);
@@ -277,8 +277,15 @@ export function createApp({
       });
     }
   });
-  server.once('listening', () => { void updateCapture(); });
+  let monitor;
+  server.once('listening', () => {
+    void updateCapture();
+    void printerStatus();
+    monitor = setInterval(() => { void printerStatus(); }, 5000);
+    monitor.unref();
+  });
   server.once('close', () => {
+    clearInterval(monitor);
     cameraPreviews.close();
     printerLifetime.abort();
     void lapse.close().catch(error => console.error('Layer-lapse shutdown:', error.message));

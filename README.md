@@ -59,7 +59,13 @@ Choose **Tool rack** from the library or switch a Tool change widget’s **Layou
 
 The local data directory `.print-streamer/` also holds the draft and published scenes, including uploaded images.
 
-## Dragon asset
+## Automatic print models
+
+Print Streamer checks Moonraker every five seconds while the server is running, including when OBS is closed. When a print starts or the server joins a print in progress, it downloads the active G-code and builds the model, layer slices, filament interiors, and fallback images in the background. The editor, preview and OBS switch together as soon as the assets are ready. A status message appears during preparation or if the G-code cannot be converted. A paused or completed job keeps its model while Moonraker reports the file. The starter dragon is available when the printer is idle.
+
+The server verifies the file contents and reuses an existing model for an identical reprint, including a renamed file. It keeps the four most recently used generated models under `.print-streamer/models/` and removes the temporary G-code after processing. Automatic conversion accepts files up to 256 MiB. The converter supports linear, planar extrusion in millimeters. OrcaSlicer object labels enable individual object filtering. Without labels, the model is one plate. Files without an embedded color use neutral gray until a spool color is available.
+
+### Bundled dragon
 
 The starter model is prepared from the OrcaSlicer G-code. The browser rotates both named dragons in their original plate positions and hides the purge tower by default. In the model inspector, **Hide duplicate objects** keeps a representative of each recognized design. **Show purge tower** controls the tower independently. The assets in `public/model/` are ready to use without access to Downloads.
 
@@ -70,11 +76,11 @@ node model/convert.mjs "$env:USERPROFILE\Downloads\flexi magma dragon.stl_PLA_1h
 npm.cmd run build
 ```
 
-The converter accepts object-labeled OrcaSlicer files with linear, planar extrusion moves in millimeters. The conversion report includes the objects, filament colors and layer heights. Matching still images cover startup and WebGL fallback for each combination of object filters.
+The conversion report includes the objects, filament colors and layer heights. Matching still images cover startup and WebGL fallback for each combination of object filters.
 
 When the active G-code matches the prepared model, the 3D model and 3D X-ray automatically use the AFC tool assignments and spool colors selected in Fluidd. For example, routing the file’s T0 to physical T3 colors the T0 deposits with T3’s spool and labels their X-ray pass **T3**. The model inspector shows the same swatches. Ghosting and the optional purge tower use the print palette too. Multiple file tools assigned to one lane share an X-ray pass.
 
-Idle and unrelated jobs use the embedded slicer palette. A missing spool color falls back to the sliced color for that tool. A completed print keeps its last observed palette when Moonraker confirms the same print session.
+An idle preview uses the embedded slicer palette. A missing spool color falls back to the sliced color for that tool. A completed print keeps its last observed palette when Moonraker confirms the same print session.
 
 ### 3D X-ray
 
@@ -86,16 +92,16 @@ The model keeps rotating during a one-second crossfade into X-ray, between filam
 
 Select the 3D model in the editor. **Ghost unprinted layers** is enabled by default. **Unprinted opacity** starts at 25%. Set it to 0% to show only completed layers or to 100% for a solid model. Publish your draft to apply the setting in OBS.
 
-The server verifies the active Moonraker file against the model’s SHA-256, so renaming the same G-code works. As each reported layer begins, the layers below it become solid in their filament colors. The current and upcoming layers share the selected opacity. Pausing holds the rendering at the reported layer. A completed print, an idle printer, a different G-code file, or unavailable telemetry displays the full model.
+As each reported layer begins, the layers below it become solid in their filament colors. The current and upcoming layers share the selected opacity. Pausing holds the rendering at the reported layer. A completed print shows the full model. Files without an unambiguous layer map also display in full.
 
 The dragon’s G-code declares 153 layers and contains 152 distinct object heights. The viewer uses the layer numbers and physical heights recorded in the file. A tracked preview requires WebGL in the browser or OBS Browser Source.
 
 ### Layer X-ray
 
-Choose **Add widget → Layer X-ray** for a fixed, top-down view of the whole planned slice. Moonraker selects the current layer when the active G-code matches the prepared model. Ivory lines trace walls, teal lines show infill, slate lines show surfaces, and orange lines highlight bridges. The inset includes both dragons and omits the purge tower and travel moves.
+Choose **Add widget → Layer X-ray** for a fixed, top-down view of the whole planned slice. Moonraker selects the current layer when the G-code provides a matching layer map. Ivory lines trace walls, teal lines show infill, slate lines show surfaces, and orange lines highlight bridges. The inset includes the plate’s objects and omits the purge tower and travel moves.
 
 In the inspector, scrub **Preview slice** to explore layers even while the printer is idle. Click a joint on the overview to center it, then adjust **Zoom** up to 12×. The arrow keys adjust the focal point. **Fit objects** restores the full plate framing. The scene saves the framing. Scrubbing affects only the editor canvas, and **Follow Moonraker** returns it to the current layer.
 
-The converter builds `public/model/dragon-xray.json.gz` alongside the 3D model. Live output shows a status message while the job is idle, the source is unverified, or Moonraker reports a layer with no matching slice.
+The converter builds the slice data alongside each 3D model. Live output shows a status message while the job is idle, the source is unverified, or Moonraker reports a layer with no matching slice.
 
 Run `npm.cmd test` to check scene persistence, publication, LAN access boundaries, the camera relay, Moonraker file and layer tracking, and object deduplication.

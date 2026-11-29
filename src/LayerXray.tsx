@@ -1,7 +1,8 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useRef } from 'react';
 import { ScanLine } from 'lucide-react';
 import type { Widget } from './scene';
 import { usePrinter } from './printer';
+import { createModelDataHook, printModelSource } from './printModel';
 import { liveXrayLayer } from './xray.mjs';
 import type { XrayData, XrayFeature, XraySlice } from './xray.mjs';
 import './layerXray.css';
@@ -13,10 +14,8 @@ const features: { key: XrayFeature; label: string; color: string; width: number 
   { key: 'wall', label: 'Wall', color: '#eee9dc', width: 0.43 },
   { key: 'bridge', label: 'Bridge', color: '#ff935a', width: 0.39 },
 ];
-let cached: XrayData | undefined;
-let pending: Promise<XrayData> | undefined;
-async function loadXray(): Promise<XrayData> {
-  const response = await fetch('/model/dragon-xray.json.gz', { cache: 'no-cache' });
+const useSliceData = createModelDataHook(async (baseUrl): Promise<XrayData> => {
+  const response = await fetch(baseUrl + '/dragon-xray.json.gz', { cache: 'no-cache' });
   if (!response.ok) throw new Error('Slice data unavailable');
   const bytes = await response.arrayBuffer();
   const data: XrayData = new Uint8Array(bytes)[0] === 0x1f
@@ -24,25 +23,14 @@ async function loadXray(): Promise<XrayData> {
     : JSON.parse(new TextDecoder().decode(bytes));
   if (data.version !== 1 || !data.sourceSha256 || data.bounds?.length !== 4 || !data.bounds.every(Number.isFinite) ||
       !data.slices?.length || !Array.isArray(data.reports)) throw new Error('Invalid slice data');
-  cached = data;
   return data;
-}
+});
 
 function useXray() {
-  const [data, setData] = useState(cached);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (cached) { setData(cached); return; }
-    let active = true, timer: number;
-    function load() {
-      pending ??= loadXray().finally(() => { pending = undefined; });
-      pending.then(value => { if (active) { setData(value); setFailed(false); } })
-        .catch(() => { if (active) { setFailed(true); timer = window.setTimeout(load, 10000); } });
-    }
-    load();
-    return () => { active = false; clearTimeout(timer); };
-  }, []);
-  return { data, failed };
+  const {status, loading} = usePrinter();
+  const source = printModelSource(status, loading);
+  const record = useSliceData(source.baseUrl);
+  return {status, data:record?.data, waiting:source.message ?? (record?.failed ? 'Slice data unavailable' : 'Loading slices…')};
 }
 
 function framing(bounds: number[], widget?: Widget) {
@@ -61,14 +49,12 @@ const Toolpaths = memo(function Toolpaths({ slice }: { slice: XraySlice }) {
 });
 
 export function LayerXray({ widget, inspect }: { widget: Widget; inspect?: number }) {
-  const { data, failed } = useXray();
-  const { status, loading } = usePrinter(inspect === undefined);
+  const { data, waiting, status } = useXray();
   const live = data && liveXrayLayer(data, status);
-  const preview = inspect === undefined ? undefined : data?.slices[inspect];
+  const preview = inspect === undefined || !data ? undefined : data.slices[Math.min(inspect, data.slices.length - 1)];
   const slice = preview ?? live?.slice;
   const layer = preview ? data?.reports.find(row => row.objectTopZMm === preview.z)?.reportedLayer : live?.layer;
-  const message = preview ? 'Editor preview' : !data ? (failed ? 'Slice data unavailable' : 'Loading slices…')
-    : loading ? 'Connecting to Moonraker…' : live?.message;
+  const message = preview ? 'Editor preview' : !data ? waiting : live?.message;
   return <div className="layer-xray">
     <div className="xray-heading"><span><ScanLine aria-hidden="true"/>Layer X-ray</span>
       {layer != null && <strong>Layer {layer}{data?.total ? ' / ' + data.total : ''}</strong>}</div>
@@ -86,13 +72,12 @@ export function LayerXray({ widget, inspect }: { widget: Widget; inspect?: numbe
 export function XrayInspector({ widget, patch, inspect, setInspect }: {
   widget: Widget; patch: (values: Partial<Widget>) => void; inspect?: number; setInspect: (value?: number) => void;
 }) {
-  const { data, failed } = useXray();
-  const { status } = usePrinter();
+  const { data, waiting, status } = useXray();
   const map = useRef<SVGSVGElement>(null);
   if (!data) return <section className="ed-properties"><h3 className="ed-section-title">Layer X-ray</h3>
-    <div className="ed-layer-status">{failed ? 'Slice data unavailable' : 'Loading slices…'}</div></section>;
+    <div className="ed-layer-status">{waiting}</div></section>;
   const live = liveXrayLayer(data, status);
-  const index = inspect ?? (live.slice ? data.slices.indexOf(live.slice) : 0);
+  const index = inspect === undefined ? (live.slice ? data.slices.indexOf(live.slice) : 0) : Math.min(inspect, data.slices.length - 1);
   const slice = data.slices[index] ?? data.slices[0];
   const [left, bottom, right, top] = data.bounds;
   const zoom = widget.xrayZoom ?? 1;

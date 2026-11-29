@@ -178,9 +178,10 @@ function transformedDrag(widget: Widget, dx: number, dy: number, corner: Corner)
 function ModelProperties({ widget, patch }: { widget: Widget; patch: (changes: Partial<Widget>) => void }) {
   const ghostLayers = widget.ghostLayers !== false;
   const opacity = Math.round(futureOpacity(widget.futureLayerOpacity) * 100);
-  const {model, status, message} = useModelTracking(ghostLayers);
+  const {model, status, message, modelMessage} = useModelTracking(ghostLayers);
   const xray = useFilamentXray(widget, model, status);
   return <section className="ed-properties"><h3 className="ed-section-title">3D model</h3>
+    {modelMessage && <div className="ed-layer-status">{modelMessage}</div>}
     {model && <>
       <div className="ed-model-source"><Box size={14}/>{model.name}</div>
       <div className="ed-row"><span>Filaments</span><div className="ed-swatches">

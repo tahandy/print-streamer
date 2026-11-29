@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Group } from 'three';
 import type { LayerProgress } from './dragonLayers';
 
-import { acquireModel, MODEL_URL } from './modelAsset';
+import { acquireModel } from './modelAsset';
 import { filamentTransition, ROTATION_MS } from './filamentCycle.mjs';
 import type { PrintFilament } from './modelTracking';
 
 const TURN = 2 * Math.PI;
-const TOWER_URL = '/model/tower.glb.gz';
 
 interface DragonOptions extends LayerProgress {
+  baseUrl: string;
   rotating?: boolean;
   hideDuplicates?: boolean;
   showPurgeTower?: boolean;
@@ -18,7 +18,7 @@ interface DragonOptions extends LayerProgress {
   interior?: Group;
   normalTurns: number;
 }
-export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower = false,
+export function Dragon({ baseUrl, rotating = true, hideDuplicates = false, showPurgeTower = false,
   completedZMm = null, futureOpacity = 0.25, trackingSourceSha256, filaments, spoolColors, interior, normalTurns }: DragonOptions) {
   const host = useRef<HTMLDivElement>(null);
   const spin = useRef(rotating);
@@ -75,7 +75,7 @@ export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower
         canvas.remove();
       };
       cleanup = stopRenderer;
-      const asset = acquireModel(MODEL_URL);
+      const asset = acquireModel(baseUrl + '/dragon.glb.gz');
       release = asset.release;
       const source = await asset.scene;
       if (!active) return;
@@ -158,7 +158,7 @@ export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower
         const orbit = settings.hideDuplicates ? uniqueOrbit : fullOrbit;
         if (settings.showPurgeTower && source.userData.hasPurgeTower && !tower) {
           if (!releaseTower && !retryTower) {
-            const asset = acquireModel(TOWER_URL);
+            const asset = acquireModel(baseUrl + '/tower.glb.gz');
             releaseTower = asset.release;
             asset.scene.then(scene => {
               if (!active) return;
@@ -280,7 +280,7 @@ export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower
       console.warn('3D model unavailable.', error);
     });
     return () => { active = false; cleanup?.(); release?.(); releaseTower?.(); };
-  }, []);
+  }, [baseUrl]);
 
   const description = tracking
     ? ready ? 'Layer preview showing completed and upcoming print geometry' : presentation.message || 'Loading layer preview'
@@ -288,7 +288,7 @@ export function Dragon({ rotating = true, hideDuplicates = false, showPurgeTower
   const highlighted = ready && rotating && interior ? filaments.find(f => f.tool === presentation.tool) : undefined;
   return <div role="img" aria-label={highlighted ? `3D X-ray highlighting ${highlighted.label}` : description}
     style={{ width: '100%', height: '100%', position: 'relative', pointerEvents: 'none' }}>
-    {!tracking && (!spoolColors.size || presentation.message) && <img src={'/model/dragon' + (hideDuplicates ? '-unique' : '') + (showPurgeTower ? '-with-tower' : '') + '.png'} alt="" draggable={false}
+    {!tracking && (!spoolColors.size || presentation.message) && <img src={baseUrl + '/dragon' + (hideDuplicates ? '-unique' : '') + (showPurgeTower ? '-with-tower' : '') + '.png'} alt="" draggable={false}
       style={{ display: ready ? 'none' : 'block', width: '100%', height: '100%', objectFit: 'contain' }} />}
     {!ready && (tracking || (spoolColors.size > 0 && !presentation.message)) && <span style={{position:'absolute', inset:0, display:'grid', placeItems:'center', textAlign:'center'}}>
       {presentation.message || (tracking ? 'Loading layer preview…' : 'Loading print colors…')}

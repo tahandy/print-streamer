@@ -208,9 +208,9 @@ export function normalizePrinter(objects, name, state, updatedAt) {
 }
 
 export function createPrinterStatus({
-  url = printerUrl, interval = 1000, timeout = 2500, fetcher = fetch, now = Date.now, sourceSizeBytes,
+  url = printerUrl, interval = 1000, timeout = 2500, fetcher = fetch, now = Date.now, models, lifetime,
 } = {}) {
-  const identity = createGcodeIdentity({ url, fetcher, timeout, now, sourceSizeBytes });
+  const identity = createGcodeIdentity({ url, fetcher, timeout, now, models, lifetime });
   let discovered;
   let pending;
   let refreshedAt = -Infinity;
@@ -267,6 +267,8 @@ export function createPrinterStatus({
         identity.resolve(status.print_stats), resolveSession(snapshot.job, status.print_stats, printerTime),
       ]);
       const job = snapshot.job;
+      if (models) snapshot.model = ['printing','paused','complete'].includes(job.state)
+        ? identity.model() : {state:'idle'};
       job.filamentAssignments = [];
       if (job.sourceSha256 && ['printing', 'paused'].includes(job.state)) {
         job.filamentAssignments = filamentAssignments(status);
@@ -289,8 +291,7 @@ export function createPrinterStatus({
     return snapshot;
   }
 
-  // Demand-driven and shared between OBS, editor and LAN viewers. With no viewers,
-  // there is no background polling, and a late viewer always gets a fresh reading.
+  // The model monitor, recorder and viewers share one in-flight status request.
   return function status() {
     if (pending) return pending;
     if (now() - refreshedAt < interval) return Promise.resolve(snapshot);

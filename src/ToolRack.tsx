@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import { useModelMetadata } from './modelTracking';
+import { printModelSource } from './printModel';
 import { displayState, usePrinter } from './printer';
 import type { Widget } from './scene';
 import './toolRack.css';
@@ -16,7 +17,7 @@ export function ToolRack({ widget }: { widget: Widget }) {
   const { status, loading, connected } = usePrinter();
   const printer = connected ? status?.printer : undefined;
   const source = connected ? status?.job.sourceSha256 : null;
-  const model = useModelMetadata(Boolean(source));
+  const model = useModelMetadata(source ? printModelSource(status, loading).baseUrl : undefined)?.data;
   const verified = Boolean(source && source === model?.sourceSha256);
   const mounted = printer?.toolMounted === true ? printer.activeTool?.toUpperCase() : null;
   const target = printer?.toolChanging ? printer.targetTool?.toUpperCase() : null;

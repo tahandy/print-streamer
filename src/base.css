@@ -57,6 +57,14 @@ button, input, select, textarea { font: inherit; }
 .scene-progress-label strong { font-weight: 500; }
 .scene-progress-track { width: 100%; height: .22em; border-radius: .05em; background: #ffffff28; overflow: hidden; }
 .scene-progress-track > div { height: 100%; }
+.print-model-status {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  padding: 0.5em;
+  font: 500 0.65em/1.3 Inter, sans-serif;
+  text-align: center;
+}
 .model-filament-caption {
   position: absolute;
   bottom: .5em;

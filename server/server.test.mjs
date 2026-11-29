@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import test from 'node:test';
 import { createApp } from './index.mjs';
 import { createPrinterStatus, normalizePrinter } from './printer.mjs';
@@ -467,12 +468,93 @@ function fileIdentityFixture(sourceSizeBytes) {
       path: url.pathname, signal: options.signal, finish: data => resolve(new Response(data)),
     }));
   };
-  fixture.status = createPrinterStatus({ fetcher, interval: 0, sourceSizeBytes });
+  fixture.status = createPrinterStatus({ fetcher, interval: 0 });
   return fixture;
 }
 
 const digest = data => createHash('sha256').update(data).digest('hex');
 const tick = () => new Promise(resolve => setImmediate(resolve));
+
+test('automatically prepares the current print, switches assets and reuses a cached reprint', async t => {
+  const original = [
+    '; filament_colour = #cc5500;#334477', 'EXCLUDE_OBJECT_DEFINE NAME=Cube', 'M83',
+    'SET_PRINT_STATS_INFO TOTAL_LAYER=2', 'SET_PRINT_STATS_INFO CURRENT_LAYER=1',
+    'G1 Z0.2', 'EXCLUDE_OBJECT_START NAME=Cube', ';TYPE:Outer wall',
+    'G1 X4 E1', 'G1 Y4 E1', 'EXCLUDE_OBJECT_END NAME=Cube',
+    'SET_PRINT_STATS_INFO CURRENT_LAYER=2', 'G1 Z0.4', 'T1', 'EXCLUDE_OBJECT_START NAME=Cube',
+    'G1 X0 E1', 'G1 Y0 E1', 'EXCLUDE_OBJECT_END NAME=Cube',
+    ';TYPE:Prime tower', 'G1 X10', 'G1 X12 E1',
+  ].join('\n');
+  let file = 'nested/Cube #1.gcode', body = original, revision = 1, state = 'printing', downloads = 0;
+  const fetcher = async url => {
+    if (url.pathname.startsWith('/server/files/gcodes/')) {
+      assert.equal(decodeURIComponent(url.pathname.slice('/server/files/gcodes/'.length)), file);
+      downloads++;
+      return new Response(body);
+    }
+    const results = {
+      '/printer/info':{state:'ready'}, '/printer/objects/list':{objects:['print_stats','AFC_lane extruder3']},
+      '/printer/objects/query':{status:{print_stats:{filename:file, state, info:{current_layer:2}},
+        'AFC_lane extruder3':{current_map:'T0', color:'#00ff00'}}},
+      '/server/history/list':{jobs:[]}, '/server/files/metadata':{filename:file, size:Buffer.byteLength(body), modified:revision},
+    };
+    return Response.json({result:results[url.pathname]});
+  };
+  const {api, config} = await app(t, {moonraker:{fetcher, interval:0}});
+  const status = () => api('/api/printer-status').then(r => r.json());
+  async function until(read, accepts) {
+    const deadline = Date.now() + 15000;
+    do {
+      const result = await read();
+      if (accepts(result)) return result;
+      await new Promise(resolve => setTimeout(resolve, 30));
+    } while (Date.now() < deadline);
+    assert.fail('Timed out waiting for current print model');
+  }
+  // The monitor starts work even before a browser requests printer status.
+  await until(() => downloads, count => count === 1);
+  const first = await until(status, s => s.model.state === 'ready');
+  assert.equal(first.job.sourceSha256, digest(body));
+  assert.equal(first.job.filamentAssignments[0].color, '#00FF00');
+  const base = first.model.baseUrl;
+  const manifest = await (await api(base + '/dragon.json')).json();
+  assert.equal(manifest.sourceFile, 'Cube #1.gcode');
+  assert.equal(manifest.hasFilamentInterior, true);
+  assert.equal(manifest.hasPurgeTower, true);
+  for (const name of ['dragon.glb.gz','dragon-filaments.glb.gz','tower.glb.gz','dragon-unique-with-tower.png']) {
+    assert.equal((await api(base + '/' + name, {method:'HEAD'})).status, 200);
+  }
+  const slices = await api(base + '/dragon-xray.json.gz');
+  assert.equal(JSON.parse(gunzipSync(await slices.arrayBuffer())).sourceSha256, first.job.sourceSha256);
+  assert.equal((await api(base + '/source.gcode')).status, 404);
+  const manifestPath = join(config.dataDir, 'models', 'v1', digest(body), 'dragon.json');
+  const modified = (await stat(manifestPath)).mtimeMs;
+
+  // Same path replaced with a new, unlabeled single-filament file of another size.
+  body = 'M83\nG1 Z0.2\nG1 X3 E1\nG1 Y1 E1'; revision++; state = 'paused';
+  assert.equal((await status()).model.state, 'preparing');
+  const second = await until(status, s => s.model.state === 'ready');
+  assert.notEqual(second.model.baseUrl, base);
+  const single = await (await api(second.model.baseUrl + '/dragon.json')).json();
+  assert.equal(single.sourceSha256, digest(body));
+  assert.equal(single.hasFilamentInterior, false);
+  assert.equal(single.filaments.length, 1);
+
+  body = 'G20\n'; revision++; state = 'printing';
+  const failed = await until(status, s => s.model.state === 'unavailable');
+  assert.match(failed.model.message, /millimetre linear/);
+  assert.equal(failed.model.baseUrl, undefined);
+  assert.equal(failed.connected, true);
+  body = original; file = 'renamed.gcode'; revision++;
+  const reprint = await until(status, s => s.model.state === 'ready');
+  assert.equal(reprint.model.baseUrl, base);
+  assert.equal((await stat(manifestPath)).mtimeMs, modified);
+  assert.equal(downloads, 4);
+  state = 'complete';
+  assert.equal((await status()).model.baseUrl, base);
+  state = 'standby';
+  assert.equal((await status()).model.state, 'idle');
+});
 
 test('hashes bytes once per path and metadata revision, even with aliases or same-size replacements', async () => {
   const fixture = fileIdentityFixture(6);
@@ -525,7 +607,7 @@ test('a late download never supplies a different job with the same basename or a
   assert.equal((await fixture.status()).job.sourceSha256, null);
 });
 
-test('unsafe paths, mismatched sizes, incomplete transfers and missing metadata keep identity unknown', async () => {
+test('unsafe paths, oversized files, incomplete transfers and missing metadata keep identity unknown', async () => {
   const fixture = fileIdentityFixture(6);
   for (const path of ['/etc/x', 'C:\\files\\x', '\\\\host\\file', 'a//x', '../secret', 'a/./x',
     'a/%252e%252e/x', 'a/%2Fetc/x', 'a/%255cserver/x', 'a/\u0000x', 'a/%2500x']) {
@@ -535,7 +617,7 @@ test('unsafe paths, mismatched sizes, incomplete transfers and missing metadata 
   assert.equal(fixture.metadataPaths.length, 0);
   assert.equal(fixture.downloads.length, 0);
   fixture.filename = 'foreign.gcode';
-  fixture.size = 100000000;
+  fixture.size = 256 * 1024 * 1024 + 1;
   await fixture.status();
   assert.equal(fixture.downloads.length, 0);
   fixture.size = 6;

@@ -35,13 +35,14 @@ function PrinterValue({widget}: {widget: Widget}) {
 }
 
 function ModelWidget({widget}: {widget: Widget}) {
-  const {model, status, completedZMm} = useModelTracking(widget.ghostLayers !== false);
+  const {model, status, completedZMm, baseUrl, modelMessage} = useModelTracking(widget.ghostLayers !== false);
   const xray = useFilamentXray(widget, model, status);
-  const poster = `/model/dragon${widget.hideDuplicates ? '-unique' : ''}${widget.showPurgeTower ? '-with-tower' : ''}.png`;
+  if (!baseUrl || modelMessage) return <div role="status" className="print-model-status">{modelMessage}</div>;
+  const poster = `${baseUrl}/dragon${widget.hideDuplicates ? '-unique' : ''}${widget.showPurgeTower ? '-with-tower' : ''}.png`;
   return <Suspense fallback={completedZMm === null && !xray.colors.size
-    ? <img className="scene-image" src={poster} alt="Loading dragon" />
+    ? <img className="scene-image" src={poster} alt="Loading print model" />
     : null}>
-    <Dragon rotating={widget.rotating} hideDuplicates={widget.hideDuplicates} showPurgeTower={widget.showPurgeTower}
+    <Dragon key={baseUrl} baseUrl={baseUrl} rotating={widget.rotating} hideDuplicates={widget.hideDuplicates} showPurgeTower={widget.showPurgeTower}
       completedZMm={completedZMm} futureOpacity={futureOpacity(widget.futureLayerOpacity)}
       trackingSourceSha256={model?.sourceSha256} filaments={xray.filaments} spoolColors={xray.colors} interior={xray.scene}
       normalTurns={normalRotations(widget.xrayNormalTurns)}/>
