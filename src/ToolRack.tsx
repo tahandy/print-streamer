@@ -20,9 +20,6 @@ export function ToolRack({ widget }: { widget: Widget }) {
   const verified = Boolean(source && source === model?.sourceSha256);
   const mounted = printer?.toolMounted === true ? printer.activeTool?.toUpperCase() : null;
   const target = printer?.toolChanging ? printer.targetTool?.toUpperCase() : null;
-  const mountState = loading ? 'Connecting…' : !connected ? 'Moonraker offline' : mounted ? `Mounted ${mounted}`
-    : printer?.toolMounted === false ? 'No tool mounted' : 'Mount unknown';
-
   const changing = printer?.toolChanging === true;
   const phase = changing && printer.toolChangePhase?.toLowerCase() !== 'idle' ? displayState(printer.toolChangePhase) : null;
   const count = printer?.toolChangeCount;
@@ -30,10 +27,11 @@ export function ToolRack({ widget }: { widget: Widget }) {
   const counts = count != null && total != null ? `${count} / ${total} changes`
     : count != null ? `${count} changes` : total != null ? `${total} total changes` : null;
   const change = changing ? [target ? `Changing to ${target}` : 'Changing tool', phase, counts].filter(Boolean).join(' · ') : null;
+  const statusText = loading ? 'Connecting…' : !connected ? 'Moonraker offline'
+    : change ?? (printer?.toolMounted == null ? 'Mount unknown' : null);
 
   return <div className="tool-rack-frame" role="group" aria-label={widget.name}>
     <div className="tool-rack">
-      <div className="tool-rack-heading"><span>Tool rack</span><strong>{mountState}</strong></div>
       <ul className="tool-rack-slots" aria-label="Tool slots">
         {ids.map((id, index) => {
           const tool = printer?.tools?.find(item => item.id.toUpperCase() === id);
@@ -52,7 +50,7 @@ export function ToolRack({ widget }: { widget: Widget }) {
           </li>;
         })}
       </ul>
-      {change && <div className="tool-rack-change" title={change}>{change}</div>}
+      {statusText && <div className="tool-rack-status" title={statusText}>{statusText}</div>}
     </div>
   </div>;
 }

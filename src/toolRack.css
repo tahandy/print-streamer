@@ -15,29 +15,10 @@
   overflow: hidden;
 }
 
-.tool-rack-heading,
-.tool-rack-change,
+.tool-rack-status,
 .tool-slot-material {
   font-family: 'IBM Plex Mono', Consolas, monospace;
   font-weight: 500;
-}
-
-.tool-rack-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1cqw;
-  font-size: min(.6em, 3.8cqw, 12cqh);
-  line-height: 1.2;
-}
-
-.tool-rack-heading > span {
-  opacity: .76;
-}
-
-.tool-rack-heading strong {
-  font: inherit;
-  text-align: right;
 }
 
 .tool-rack-slots {
@@ -69,9 +50,9 @@
 
 .tool-rack-slots li[data-mounted=true] {
   border-style: solid;
-  border-color: currentColor;
-  box-shadow: inset 0 0 0 max(1px, .22cqw) currentColor;
-  background: color-mix(in srgb, currentColor 7%, transparent);
+  border-color: #5c8b70;
+  background-color: #2d6047;
+  color: #f1faf4;
 }
 
 .tool-slot-id {
@@ -93,7 +74,7 @@
 }
 
 .tool-slot-material,
-.tool-rack-change {
+.tool-rack-status {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -104,7 +85,7 @@
   opacity: .86;
 }
 
-.tool-rack-change {
+.tool-rack-status {
   font-size: min(.58em, 3.7cqw, 10cqh);
   line-height: 1.15;
 }
