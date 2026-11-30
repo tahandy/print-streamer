@@ -12,19 +12,21 @@ const emptySize = { width: 0, height: 0 };
 const cameraListeners = new Set<() => void>();
 let probe: AbortController | undefined;
 let probeTimer: number;
-let cameraRevision: string | null = null;
+let streamRevision: string | null = null;
 async function checkCamera() {
   const request = new AbortController();
   probe = request;
+  const timeout = window.setTimeout(() => request.abort(), 5000);
   try {
     const response = await fetch('/api/camera', { method: 'HEAD', cache: 'no-store', signal: request.signal });
-    const revision = response.headers.get('X-Camera-Revision');
+    const revision = response.headers.get('X-Camera-Stream-Revision') ?? response.headers.get('X-Camera-Revision');
     if (response.ok && revision !== null && !request.signal.aborted) {
-      if (cameraRevision !== null && cameraRevision !== revision) cameraListeners.forEach(reconnect => reconnect());
-      cameraRevision = revision;
+      if (streamRevision !== null && streamRevision !== revision) cameraListeners.forEach(reconnect => reconnect());
+      streamRevision = revision;
     }
   } catch { /* Retry while the camera is on screen. */ }
   finally {
+    window.clearTimeout(timeout);
     if (probe === request) probeTimer = window.setTimeout(checkCamera, 3000);
   }
 }
@@ -38,7 +40,7 @@ function watchCamera(reconnect: () => void) {
       window.clearTimeout(probeTimer);
       probe?.abort();
       probe = undefined;
-      cameraRevision = null;
+      streamRevision = null;
     }
   };
 }
@@ -51,22 +53,13 @@ export function useCameraStream() {
   const retry = useRef<number>();
   const failed = useRef(false);
   const measured = useRef(emptySize);
-
-  const readFrame = useCallback(() => {
-    const node = image.current;
-    if (failed.current || !node?.naturalWidth || !node.naturalHeight) return;
-    const { naturalWidth: width, naturalHeight: height } = node;
-    if (width !== measured.current.width || height !== measured.current.height) {
-      measured.current = { width, height };
-      setSource(measured.current);
-    }
-    setStatus('live');
-  }, []);
+  const openedAt = useRef(performance.now());
 
   const reconnect = useCallback(() => {
     window.clearTimeout(retry.current);
     failed.current = false;
     measured.current = emptySize;
+    openedAt.current = performance.now();
     setSource(emptySize);
     setStatus('loading');
     setAttempt(value => value + 1);
@@ -78,6 +71,21 @@ export function useCameraStream() {
     setStatus('offline');
     retry.current = window.setTimeout(reconnect, 7000);
   }, [reconnect]);
+
+  const readFrame = useCallback(() => {
+    const node = image.current;
+    if (failed.current || !node) return;
+    const { naturalWidth: width, naturalHeight: height } = node;
+    if (!width || !height) {
+      if (measured.current.width || performance.now() - openedAt.current >= 12000) onError();
+      return;
+    }
+    if (width !== measured.current.width || height !== measured.current.height) {
+      measured.current = { width, height };
+      setSource(measured.current);
+    }
+    setStatus('live');
+  }, [onError]);
 
   useEffect(() => {
     // A multipart JPEG stream can expose its first frame before a load event.
@@ -141,7 +149,7 @@ export const CameraFeed = memo(function CameraFeed({ crop, layerLapse, replay, s
   const liveLabel = layerLapse ? (stream.status === 'live' ? 'LAYER-LAPSE · LIVE' : 'LAYER-LAPSE') : 'CAM 01';
   return <div className="scene-camera" ref={box}>
     {stream.status !== 'live' && <div className="camera-placeholder"><VideoOff size="1.3em" strokeWidth={1.5}/>
-      <span>{stream.status === 'offline' ? 'Camera offline' : 'Connecting camera'}</span></div>}
+      <span>{stream.status === 'offline' ? 'Camera offline · reconnecting' : 'Connecting camera'}</span></div>}
     <div style={liveLayout.frameStyle}><img key={stream.attempt} ref={stream.image} src={stream.url} className="camera-stream"
       style={{ ...liveLayout.imageStyle, visibility: stream.status === 'live' ? 'visible' : 'hidden' }} alt="" draggable={false}
       onLoad={stream.onLoad} onError={stream.onError}/></div>

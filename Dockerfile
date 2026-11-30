@@ -15,7 +15,7 @@ RUN install -d -o node -g node /data
 COPY --from=build /app/dist ./dist
 COPY server/ ./server/
 COPY model/ ./model/
-COPY src/layerProgress.mjs ./src/layerProgress.mjs
+COPY src/layerProgress.mjs src/telemetryMessage.mjs ./src/
 USER node
 EXPOSE 4173 4174
 CMD ["node", "server/index.mjs"]

@@ -140,6 +140,7 @@ function hasLayerLapse(record) {
 export function createApp({
   dataDir = process.env.PRINT_STREAMER_DATA_DIR || join(projectRoot, '.print-streamer'),
   distDir = join(projectRoot, 'dist'), cameraUrl, cameraTimeout, moonraker, lapsePollMs, operatorServer,
+  editorLanHost = '',
 } = {}) {
   const store = createSceneStore(dataDir);
   const cameraPreviews = createCameraPreviews();
@@ -191,12 +192,11 @@ export function createApp({
       console.error('Layer-lapse configuration:', error.message);
     }
   }
-  async function handleRequest(request, response, operatorPeer) {
+  async function handleRequest(request, response, isOperator) {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'same-origin');
     response.setHeader('Cache-Control', 'no-store');
     try {
-      const isOperator = operatorPeer && hasLocalHost(request);
       let path;
       try { path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname); }
       catch { throw new RequestError(400, 'Invalid request path.'); }
@@ -227,6 +227,7 @@ export function createApp({
       } else if (path === '/api/camera') {
         method(request, response, ['GET', 'HEAD']);
         response.setHeader('X-Camera-Revision', String(connections.current.cameraRevision));
+        response.setHeader('X-Camera-Stream-Revision', camera.streamRevision);
         if (request.method === 'HEAD') { response.end(); return; }
         camera.add(response);
       } else if (path === '/api/printer-status') {
@@ -282,11 +283,10 @@ export function createApp({
     }
   }
   const server = http.createServer((request, response) => {
-    void handleRequest(request, response, !operatorServer && isLoopbackPeer(request));
+    void handleRequest(request, response, !operatorServer && isLoopbackPeer(request) && hasLocalHost(request));
   });
-  // Docker publishes this listener only on the host loopback interface.
   operatorServer?.on('request', (request, response) => {
-    void handleRequest(request, response, true);
+    void handleRequest(request, response, hasLocalHost(request) || request.headers.host === editorLanHost);
   });
   let monitor;
   server.once('listening', () => {
@@ -320,6 +320,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     cameraUrl: process.env.CAMERA_STREAM_URL,
     moonraker: { url: process.env.MOONRAKER_URL },
     operatorServer,
+    editorLanHost: process.env.PRINT_STREAMER_EDITOR_LAN_HOST,
   });
   function listenError(error) {
     console.error(error.message);

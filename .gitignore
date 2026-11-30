@@ -4,6 +4,7 @@ data/
 .print-streamer/
 .local/
 .env
+/compose.override.yaml
 /scenes/*.scene.zip
 *.log
 __pycache__/

@@ -1,3 +1,5 @@
+import { sha256 } from '@noble/hashes/sha256';
+
 /** @typedef {import('./scene').Scene} Scene */
 export const MAX_SCENE_BYTES = 16 * 1024 * 1024;
 export const MAX_PACKAGE_BYTES = 64 * 1024 * 1024;
@@ -202,7 +204,7 @@ export async function exportSceneFiles(scene, {loadStockImage} = {}) {
       const length = dataUrlSize(image.mime, image.bytes);
       checkSize(expanded + length);
       if (!matchesImageType(image.bytes, image.mime)) throw new Error(label + ' does not contain recognizable ' + image.mime + ' artwork.');
-      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', image.bytes));
+      const hash = sha256(image.bytes);
       const digest = Array.from(hash, value => value.toString(16).padStart(2, '0')).join('');
       const key = image.mime + '/' + digest;
       let path = byDigest.get(key);

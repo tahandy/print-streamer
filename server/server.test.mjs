@@ -132,6 +132,34 @@ test('the Docker live listener blocks editor access even when the peer and Host 
   assert.equal((await operator('/api/connections', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
 });
 
+test('a configured LAN Host can edit and publish through the Docker editor listener', async t => {
+  const operatorServer = http.createServer();
+  const editorLanHost = '192.168.1.42:4174';
+  const { url: liveUrl, api } = await app(t, { operatorServer, editorLanHost });
+  t.after(() => close(operatorServer));
+  const operatorUrl = await start(operatorServer);
+  const origin = 'http://' + editorLanHost;
+  function request(url, path, { method = 'GET', headers, body } = {}) {
+    return new Promise((resolve, reject) => {
+      const req = http.request(url + path, { method, headers: { Host: editorLanHost, ...headers } }, res => {
+        res.resume();
+        resolve(res.statusCode);
+      });
+      req.on('error', reject);
+      req.end(body);
+    });
+  }
+  const scene = { name: 'LAN editor scene' };
+  assert.equal(await request(operatorUrl, '/editor'), 200);
+  assert.equal(await request(operatorUrl, '/preview'), 200);
+  assert.equal(await request(operatorUrl, '/editor', { headers: { Host: 'example.com:4174' } }), 403);
+  assert.equal(await request(operatorUrl, '/api/draft', write('PUT', { revision: 0, scene }, { Origin: 'http://example.com' })), 403);
+  assert.equal(await request(operatorUrl, '/api/draft', write('PUT', { revision: 0, scene }, { Origin: origin })), 200);
+  assert.equal(await request(liveUrl, '/api/published', write('POST', { revision: 1 }, { Origin: origin })), 403);
+  assert.equal(await request(operatorUrl, '/api/published', write('POST', { revision: 1 }, { Origin: origin })), 200);
+  assert.deepEqual(await (await api('/api/published')).json(), { revision: 1, scene });
+});
+
 test('editor connections validate, switch the active feeds, and survive restart independently of scenes', async t => {
   const webcam = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'multipart/x-mixed-replace; boundary=frame');
@@ -287,6 +315,37 @@ test('interrupted or invalid camera responds promptly with 502', async t => {
     delayed.on('request', (_request, response) => response.end('wrong format'));
     assert.equal((await api('/api/camera')).status, 502);
   } finally { await close(delayed); }
+});
+
+test('the camera probe reports an established relay dropping and reopening at the same URL', async t => {
+  let upstreamResponse;
+  const webcam = http.createServer((_req, res) => {
+    upstreamResponse = res;
+    res.writeHead(200, {'Content-Type': 'multipart/x-mixed-replace; boundary=frame'});
+    res.write('--frame\r\nContent-Type: image/jpeg\r\n\r\nframe data');
+  });
+  const host = await start(webcam);
+  t.after(() => close(webcam));
+  const { api } = await app(t, { cameraUrl: host });
+  const probe = () => api('/api/camera', {method: 'HEAD'}).then(res => res.headers);
+  const initial = await probe();
+  const revision = initial.get('x-camera-stream-revision');
+  assert.ok(revision);
+
+  const first = await api('/api/camera');
+  const reader = first.body.getReader();
+  assert.match(Buffer.from((await reader.read()).value).toString(), /^--frame\r\n/);
+  assert.equal((await probe()).get('x-camera-stream-revision'), revision);
+  upstreamResponse.destroy();
+  await assert.rejects(reader.read());
+
+  const dropped = await probe();
+  assert.equal(dropped.get('x-camera-revision'), initial.get('x-camera-revision'));
+  assert.notEqual(dropped.get('x-camera-stream-revision'), revision);
+  const reopened = await api('/api/camera?feed=1');
+  assert.equal(reopened.status, 200);
+  assert.equal(reopened.headers.get('x-camera-stream-revision'), dropped.get('x-camera-stream-revision'));
+  await reopened.body.cancel();
 });
 
 test('LAN replay access follows the published camera mode independently of draft edits', async t => {

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
 
@@ -74,6 +75,7 @@ export function createCameraRelay(url = cameraUrl, timeout = 8000) {
   let hasData = false;
   let connectTimer;
   let boundaryToken, readFrame;
+  let streamRevision = randomUUID();
 
   function stopIfIdle() {
     if (!clients.size && !waiters.size) stop();
@@ -92,6 +94,7 @@ export function createCameraRelay(url = cameraUrl, timeout = 8000) {
   }
 
   function fail() {
+    if (hasData && clients.size) streamRevision = randomUUID();
     stop();
     for (const waiter of waiters) waiter.finish(new Error('Camera feed unavailable.'));
     for (const client of clients.keys()) {
@@ -191,6 +194,7 @@ export function createCameraRelay(url = cameraUrl, timeout = 8000) {
   }
 
   return {
+    get streamRevision() { return streamRevision; },
     add(client) {
       clients.set(client, false);
       client.once('close', () => {
