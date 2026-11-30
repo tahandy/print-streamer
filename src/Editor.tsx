@@ -10,6 +10,7 @@ import type { LucideIcon } from 'lucide-react';
 import { makeWidget, toolLayoutSize } from './scene';
 import type { Scene, Widget, WidgetType } from './scene';
 import { SceneView } from './SceneView';
+import { etchedLayout, layoutCamera, printerHeader } from './etchedLayout';
 import { XrayInspector } from './LayerXray';
 import { CameraCropControl } from './CameraCropControl';
 import { ConnectionSettings } from './ConnectionSettings';
@@ -322,6 +323,14 @@ export function Editor({ initialScene, saveDraft, publish }: Props) {
 
   function patch(values: Partial<Widget>) {
     if (selected) editWidget(selected.id, values);
+  }
+
+  function applyEtchedLayout() {
+    const current = sceneRef.current;
+    const camera = layoutCamera(current);
+    const image = camera && stage.current?.querySelector<HTMLImageElement>(
+      `[data-widget-id="${CSS.escape(camera.id)}"] .camera-stream`);
+    commit(etchedLayout(current, image ? {width: image.naturalWidth, height: image.naturalHeight} : undefined));
   }
 
   const undo = useCallback((forward = false) => {
@@ -776,13 +785,26 @@ export function Editor({ initialScene, saveDraft, publish }: Props) {
         </fieldset>}
         {!selected && <div className="ed-empty-inspector">Select a widget on the canvas or in Layers to edit its properties.</div>}
         {!selected && <section className="ed-properties"><h3 className="ed-section-title">Scene</h3>
+          <label className="ed-row ed-property-choice">Theme<select aria-label="Theme" value={scene.theme ?? ''}
+            onChange={event => commit({...scene, theme: event.target.value === 'etched-hinge' ? 'etched-hinge' : undefined})}>
+            <option value="">Default</option><option value="etched-hinge">Etched Hinge</option>
+          </select></label>
+          {scene.theme === 'etched-hinge' && <>
+            <label className="ed-row ed-property-choice">Printer header<select aria-label="Printer header" value={printerHeader(scene)?.id ?? ''}
+              onChange={event => commit({...scene, themeHeaderId: event.target.value})}>
+              <option value="">None</option>
+              {scene.widgets.filter(w => w.type === 'text').map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+            </select></label>
+            <div className="ed-row"><button type="button" className="ed-link-button" onClick={applyEtchedLayout}>
+              Apply camera-left layout</button></div>
+          </>}
           <div className="ed-field-grid">
             <NumberField label="W" ariaLabel="Canvas width" value={scene.width} min={64} max={8192} set={width => commit({ ...scene, width })}/>
             <NumberField label="H" ariaLabel="Canvas height" value={scene.height} min={64} max={8192} set={height => commit({ ...scene, height })}/>
           </div>
           <ColorField label="Background" allowClear value={scene.background} set={background => commit({ ...scene, background })}/>
-          <label className="ed-row">Studio texture<input className="ed-check" type="checkbox" checked={scene.surface === 'studio'}
-            onChange={event => commit({ ...scene, surface: event.target.checked ? 'studio' : 'solid' })}/></label></section>}
+          {scene.theme !== 'etched-hinge' && <label className="ed-row">Studio texture<input className="ed-check" type="checkbox" checked={scene.surface === 'studio'}
+            onChange={event => commit({ ...scene, surface: event.target.checked ? 'studio' : 'solid' })}/></label>}</section>}
       </aside>
     </main>
     <footer className="ed-status"><PrinterConnection hasDemo={scene.widgets.some(widget => widget.visible && widget.telemetrySource !== 'moonraker' &&

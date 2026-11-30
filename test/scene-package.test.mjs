@@ -40,6 +40,8 @@ test('stock and embedded artwork deduplicate, import independently and re-export
     widget('status', {type:'toolchange', toolLayout:'rack', otherToolLayoutHeight:202, telemetrySource:'moonraker'}),
     widget('slice', {type:'xray', xrayZoom:4.25, xrayFocusX:0.32, xrayFocusY:0.71}),
   );
+  source.theme = 'etched-hinge';
+  source.themeHeaderId = 'message';
   const snapshot = structuredClone(source);
   let stockLoads = 0;
   const files = await exportSceneFiles(source, {loadStockImage: async () => { stockLoads++; return stock; }});

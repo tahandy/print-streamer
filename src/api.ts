@@ -1,4 +1,5 @@
 import { fitLegacyToolRacks, type Scene } from './scene';
+import { fitLegacyEtchedHeader } from './etchedLayout';
 
 export interface SceneRecord {
   revision: number;
@@ -16,7 +17,7 @@ async function unpack(response: Response): Promise<SceneRecord> {
       !(result.scene.width > 0 && result.scene.height > 0)))) {
     throw new Error('This scene format cannot be opened by this version of Print Streamer.');
   }
-  return result.scene ? {...result, scene:fitLegacyToolRacks(result.scene)} : result;
+  return result.scene ? {...result, scene:fitLegacyEtchedHeader(fitLegacyToolRacks(result.scene))} : result;
 }
 
 export async function getScene(which: 'draft' | 'published', etag?: string, signal?: AbortSignal) {

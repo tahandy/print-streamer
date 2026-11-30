@@ -35,6 +35,8 @@ const fraction = value => Number.isFinite(value) && value >= 0 && value <= 1;
 
 function validateScene(scene) {
   if (!record(scene) || scene.version !== 1) throw new Error('Expected a version 1 scene in scene.json.');
+  if (scene.theme !== undefined && scene.theme !== 'etched-hinge') throw new Error('Unsupported scene theme.');
+  if (scene.themeHeaderId !== undefined && typeof scene.themeHeaderId !== 'string') throw new Error('Invalid theme header.');
   if (typeof scene.name !== 'string' || typeof scene.background !== 'string' || !Array.isArray(scene.widgets) ||
       ![scene.width, scene.height].every(v => Number.isFinite(v) && v > 0) ||
       (scene.surface !== undefined && !['studio', 'solid'].includes(scene.surface))) throw new Error('Invalid scene fields or canvas dimensions.');

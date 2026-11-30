@@ -53,6 +53,8 @@ export interface Scene {
   background: string;
   widgets: Widget[];
   surface?: 'studio' | 'solid';
+  theme?: 'etched-hinge';
+  themeHeaderId?: string;
 }
 
 export function toolLayoutSize(widget: Widget, toolLayout: 'rack' | 'compact') {

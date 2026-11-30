@@ -12,26 +12,35 @@ import { useModelTracking } from './modelTracking';
 import { futureOpacity } from './layerProgress.mjs';
 import { useFilamentXray } from './useFilamentXray';
 import { normalRotations } from './filamentCycle.mjs';
+import { EtchedHeader } from './EtchedHeader';
+import { printerHeader } from './etchedLayout';
+import './etched.css';
 
 const Dragon = lazy(() => import('./Dragon').then(module => ({default: module.Dragon})));
 
-function BoundValue({widget, text, progress}: {widget: Widget, text: string, progress: number | null}) {
+function BoundValue({widget, text, progress, remaining}: {
+  widget: Widget; text: string; progress: number | null; remaining?: string | null;
+}) {
   if (widget.type === 'text') return <div className={`scene-text font-${widget.font ?? 'sans'}`} style={{textAlign:widget.align}}>{text}</div>;
   return <div className="scene-progress">
-    <div className="scene-progress-label"><span>{text}</span><strong>{progress == null ? '—' : `${Math.round(progress)}%`}</strong></div>
+    <div className="scene-progress-label"><span>{text}</span><strong>
+      {progress == null ? '—' : `${Math.round(progress)}%`}
+      {remaining && <small className="scene-progress-remaining" title="Estimated time remaining">{remaining} left</small>}
+    </strong></div>
     <div className="scene-progress-track"><div style={{width:`${progress ?? 0}%`, backgroundColor:widget.color}} /></div>
   </div>;
 }
 
 function DemoValue({widget}: {widget: Widget}) {
   const {progress, bind} = useDemo();
-  return <BoundValue widget={widget} progress={progress} text={bind(widget.text)} />;
+  return <BoundValue widget={widget} progress={progress} text={bind(widget.text)} remaining={bind('{{job.remaining}}')} />;
 }
 
 function PrinterValue({widget}: {widget: Widget}) {
   const {status, connected} = usePrinter();
+  const fields = printerFields(status);
   return <BoundValue widget={widget} progress={connected ? status?.job.progress ?? null : null}
-    text={bindFields(widget.text, printerFields(status))} />;
+    text={bindFields(widget.text, fields)} remaining={fields['job.remaining']} />;
 }
 
 function ModelWidget({widget}: {widget: Widget}) {
@@ -75,18 +84,24 @@ interface SceneViewProps {
 }
 
 export function SceneView({scene, scale=1, children, onWidgetPointerDown, xrayPreview}: SceneViewProps) {
-  return <div className={`scene-view ${scene.surface === 'studio' && scene.background !== 'transparent' ? 'scene-studio' : ''}`}
+  const etched = scene.theme === 'etched-hinge';
+  const header = etched ? printerHeader(scene) : undefined;
+  return <div data-theme={scene.theme} className={`scene-view ${!etched && scene.surface === 'studio' && scene.background !== 'transparent' ? 'scene-studio' : ''}`}
     style={{width:scene.width, height:scene.height, backgroundColor:scene.background, transform:`scale(${scale})`}}>
     {scene.widgets.filter(widget => widget.visible).map(widget => {
+      const framed = etched && !['text', 'image', 'shape'].includes(widget.type);
+      const isHeader = widget === header;
       const style: CSSProperties = {
         left:widget.x, top:widget.y, width:widget.w, height:widget.h,
         transform:`rotate(${widget.rotation}deg)`, opacity:widget.opacity,
         backgroundColor:widget.background, borderColor:widget.borderColor, borderWidth:widget.borderWidth,
         borderRadius:widget.radius, color:widget.color, fontSize:widget.fontSize,
       };
+      const contents = <WidgetContents widget={widget} inspect={xrayPreview?.id === widget.id ? xrayPreview.index : undefined} />;
       return <div key={widget.id} className={`scene-widget widget-${widget.type}`} style={style}
+        data-etched-frame={framed || undefined}
         data-widget-id={widget.id} aria-label={widget.name} onPointerDown={onWidgetPointerDown && (event => onWidgetPointerDown(event, widget))}>
-        <WidgetContents widget={widget} inspect={xrayPreview?.id === widget.id ? xrayPreview.index : undefined} />
+        {isHeader ? <EtchedHeader widget={widget}>{contents}</EtchedHeader> : contents}
       </div>;
     })}
     {children}

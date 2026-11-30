@@ -1,0 +1,89 @@
+.scene-view[data-theme="etched-hinge"] {
+  --etch-accent: #83fa24;
+  --etch-rail: #68706a;
+}
+
+.scene-widget[data-etched-frame] {
+  container-type: size;
+  isolation: isolate;
+}
+
+/* Paint after the live widget, above its canvas or video. Short corner marks
+   keep their thickness when the rectangle changes shape. */
+.scene-widget[data-etched-frame]::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  --arm: min(19px, 8cqw, 19cqh);
+  --line: linear-gradient(var(--etch-accent), var(--etch-accent));
+  background:
+    left top / var(--arm) 2px var(--line), left top / 2px var(--arm) var(--line),
+    right top / var(--arm) 2px var(--line), right top / 2px var(--arm) var(--line),
+    left bottom / var(--arm) 2px var(--line), left bottom / 2px var(--arm) var(--line),
+    right bottom / var(--arm) 2px var(--line), right bottom / 2px var(--arm) var(--line);
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1px var(--etch-rail);
+}
+
+.etched-header-art, .etched-header-title {
+  position: absolute;
+  pointer-events: none;
+}
+.etched-header-art { inset: 0; width: 100%; height: 100%; }
+.etched-header-title {
+  inset: 0 .22em 35% auto;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.etched-header-title .scene-text {
+  letter-spacing: .12em;
+  line-height: 1.08;
+  font-weight: 500;
+}
+
+[data-etched-frame] .scene-camera { background: #080b09; }
+[data-etched-frame] .camera-caption i.live { background: var(--etch-accent); }
+[data-etched-frame] .xray-heading { display: contents; }
+[data-etched-frame] .xray-heading > span { display: none; }
+[data-etched-frame] .xray-heading strong { align-self: flex-end; color: var(--etch-accent); }
+.widget-model[data-etched-frame] {
+  background-image: radial-gradient(ellipse at 52% 56%, #58645d30, #151a1710 78%);
+}
+[data-etched-frame] .tool-rack { padding: min(10px, 1.8cqw, 9cqh); }
+[data-etched-frame] .tool-rack-slots li { background: #101411; border-radius: .24em; }
+[data-etched-frame] .tool-rack-slots li[data-mounted=true] {
+  border-color: var(--etch-accent);
+  color: #c1ff91;
+  background: #182317;
+}
+[data-etched-frame] .scene-progress {
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr) max-content;
+  align-items: center;
+  align-content: center;
+  justify-content: stretch;
+  gap: .65em;
+  padding: 0 .75em;
+  font-size: min(1em, 5cqw, 38cqh);
+}
+[data-etched-frame] .scene-progress-label { display: contents; }
+[data-etched-frame] .scene-progress-label span {
+  grid-column: 1;
+  grid-row: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-etched-frame] .scene-progress-label strong { grid-column: 3; grid-row: 1; }
+[data-etched-frame] .scene-progress-track {
+  grid-column: 2;
+  grid-row: 1;
+  height: .5em;
+  border-radius: 1em;
+  background: #262d28;
+  box-shadow: inset 0 0 0 1px #515952;
+}
+[data-etched-frame] .scene-progress-track > div { border-radius: inherit; }

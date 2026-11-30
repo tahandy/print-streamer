@@ -26,6 +26,10 @@ The addresses are saved on this PC under `.print-streamer/connections.json` and 
 
 In OBS, add a **Browser** source with URL `http://localhost:4173/live`, width **1920**, and height **1080**. Choose **Publish** in the editor to update the live source. For another machine on the same network, use the LAN output URL printed at startup. Editor access is local to the host PC.
 
+## Etched Hinge theme
+
+To use the **Etched Hinge** broadcast frame, click the canvas dimensions to open **Scene settings**, then choose **Theme → Etched Hinge**. Select a text widget under **Printer header** for the Visor hydra crest. **Apply camera-left layout** places the header in the right column with a gutter beside the camera and arranges the X-ray, model, tool rack and progress widgets in the same undoable edit. It uses your saved camera crop, adds missing widgets and sets print progress to Moonraker. The frame follows each widget as you resize it. **Preview** shows the draft and **Publish** sends it to OBS.
+
 ## Save and restore scene files
 
 In the editor, open **Scene files → Export scene…** to download the current canvas as a `.scene.zip`. **Import scene…** opens a ZIP as an undoable draft edit. Choose **Publish** when the imported layout is ready for OBS.
