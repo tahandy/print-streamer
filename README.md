@@ -1,6 +1,6 @@
 # Print Streamer
 
-A local scene editor and OBS Browser Source for a Creator 5 Pro. The starter scene combines the printer’s live camera, a rotating two-color model of the Flexi Magma Dragon, and simulated print telemetry. The server reads the printer and camera streams over the LAN.
+A local scene editor and OBS Browser Source for a Creator 5 Pro. The starter scene combines the printer’s live camera, a rotating 3D view of the print, and simulated print telemetry. The server reads the printer and camera streams over the LAN.
 
 ## Run on Exodia with WSL 2 and Docker Desktop
 
@@ -93,7 +93,7 @@ The local data directory `.print-streamer/` also holds the draft and published s
 
 ## Automatic print models
 
-Print Streamer checks Moonraker every five seconds while the server is running, including when OBS is closed. When a print starts or the server joins a print in progress, it downloads the active G-code and builds the model, layer slices, filament interiors, and fallback images in the background. The editor, preview and OBS switch together as soon as the assets are ready. A status message appears during preparation or if the G-code cannot be converted. A paused or completed job keeps its model while Moonraker reports the file. The starter dragon is available when the printer is idle.
+Print Streamer checks Moonraker every five seconds while the server is running, including when OBS is closed. When a print starts or the server joins a print in progress, it downloads the active G-code and builds the model, layer slices, filament interiors, and fallback images in the background. The editor, preview and OBS switch together as soon as the assets are ready. A status message appears during preparation or if the G-code cannot be converted. The 3D view shows **Waiting for a print** after cancellation and while idle. A paused job keeps its model, and a completed job shows the full model while Moonraker reports it as complete. The bundled dragon is available for preview in the Layer X-ray inspector while idle.
 
 The server verifies the file contents and reuses an existing model for an identical reprint, including a renamed file. It keeps the four most recently used generated models under `.print-streamer/models/` and removes the temporary G-code after processing. Automatic conversion accepts files up to 256 MiB. The converter supports linear, planar extrusion in millimeters. OrcaSlicer object labels enable individual object filtering. Without labels, the model is one plate. Files without an embedded color use neutral gray until a spool color is available.
 
@@ -112,7 +112,7 @@ The conversion report includes the objects, filament colors and layer heights. M
 
 When the active G-code matches the prepared model, the 3D model and 3D X-ray automatically use the AFC tool assignments and spool colors selected in Fluidd. For example, routing the file’s T0 to physical T3 colors the T0 deposits with T3’s spool and labels their X-ray pass **T3**. The model inspector shows the same swatches. Ghosting and the optional purge tower use the print palette too. Multiple file tools assigned to one lane share an X-ray pass.
 
-An idle preview uses the embedded slicer palette. A missing spool color falls back to the sliced color for that tool. A completed print keeps its last observed palette when Moonraker confirms the same print session.
+A missing spool color falls back to the sliced color for that tool. A completed print keeps its last observed palette when Moonraker confirms the same print session.
 
 ### 3D X-ray
 

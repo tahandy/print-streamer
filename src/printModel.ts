@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import type { PrinterStatus } from './printer';
 import { telemetryMessage } from './telemetryMessage.mjs';
 
-export function printModelSource(status: PrinterStatus | null, loading: boolean) {
+export function printModelSource(status: PrinterStatus | null, loading: boolean, {showIdleSample = false} = {}) {
   if (loading) return {message:'Checking current print…'};
-  if (status?.job.state && ['printing','paused','complete'].includes(status.job.state)) {
-    if (!status.connected) return {message:telemetryMessage(status)};
-    if (status.model?.state === 'ready' && status.model.baseUrl) return {baseUrl:status.model.baseUrl};
-    return {message:status.model?.message ?? 'Waiting for print model…'};
-  }
-  return {baseUrl:'/model'};
+  const hasPrint = ['printing', 'paused', 'complete'].includes(status?.job.state ?? '');
+  if (!hasPrint && showIdleSample) return {baseUrl:'/model'};
+  if (!status?.connected) return {message:telemetryMessage(status)};
+  if (!hasPrint) return {message:'Waiting for a print'};
+  if (status.model?.state === 'ready' && status.model.baseUrl) return {baseUrl:status.model.baseUrl};
+  return {message:status.model?.message ?? 'Waiting for print model…'};
 }
 
 // Share in-flight reads between the inspector, preview and widgets. Retain

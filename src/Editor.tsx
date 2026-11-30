@@ -206,7 +206,7 @@ function ModelProperties({ widget, patch }: { widget: Widget; patch: (changes: P
         onChange={event => patch({filamentXray: event.target.checked})}/></label>
       {widget.filamentXray && !xray.reason && <NumberField label="Normal rotations between X-rays" min={1}
         max={Number.MAX_SAFE_INTEGER} value={normalRotations(widget.xrayNormalTurns)} set={xrayNormalTurns => patch({xrayNormalTurns})}/>}
-      {xray.message && <div className="ed-layer-status">{xray.message}</div>}
+      {!modelMessage && xray.message && <div className="ed-layer-status">{xray.message}</div>}
     </div>
     <div className="ed-layer-tracking">
       <label className="ed-row">Ghost unprinted layers<input className="ed-check" type="checkbox" checked={ghostLayers}
@@ -216,7 +216,7 @@ function ModelProperties({ widget, patch }: { widget: Widget; patch: (changes: P
         <input id="future-layer-opacity" className="ed-range" type="range" min="0" max="100" value={opacity}
           aria-label="Unprinted opacity" aria-valuetext={`${opacity}%`}
           onChange={event => patch({futureLayerOpacity: Number(event.target.value) / 100})}/>
-        <div className="ed-layer-status">{message}</div>
+        {!modelMessage && <div className="ed-layer-status">{message}</div>}
       </>}
     </div>
   </section>;

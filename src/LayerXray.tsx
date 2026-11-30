@@ -28,7 +28,7 @@ const useSliceData = createModelDataHook(async (baseUrl): Promise<XrayData> => {
 
 function useXray() {
   const {status, loading} = usePrinter();
-  const source = printModelSource(status, loading);
+  const source = printModelSource(status, loading, {showIdleSample: true});
   const record = useSliceData(source.baseUrl);
   return {status, data:record?.data, waiting:source.message ?? (record?.failed ? 'Slice data unavailable' : 'Loading slices…')};
 }
