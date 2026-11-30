@@ -1,6 +1,7 @@
 import { createGcodeIdentity } from './gcode-identity.mjs';
 
 export const printerUrl = 'http://127.0.0.1:7125/';
+class TemporaryReadError extends Error {}
 
 const objectFields = {
   webhooks: 'state',
@@ -208,7 +209,7 @@ export function normalizePrinter(objects, name, state, updatedAt) {
 }
 
 export function createPrinterStatus({
-  url = printerUrl, interval = 1000, timeout = 2500, fetcher = fetch, now = Date.now, models, lifetime,
+  url = printerUrl, interval = 1000, timeout = 5000, fetcher = fetch, now = Date.now, models, lifetime,
 } = {}) {
   const identity = createGcodeIdentity({ url, fetcher, timeout, now, models, lifetime });
   let discovered;
@@ -219,15 +220,24 @@ export function createPrinterStatus({
   let lastPrintPalette;
 
   async function get(path, onPrinterTime) {
+    const signal = AbortSignal.timeout(timeout);
+    const transportError = () => new TemporaryReadError(signal.aborted ? 'Moonraker status request timed out.' : 'Could not reach Moonraker.');
     let response;
     try {
-      response = await fetcher(new URL(path.slice(1), url), { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(timeout) });
+      response = await fetcher(new URL(path.slice(1), url), { method: 'GET', redirect: 'error', signal });
     } catch {
-      throw new Error('Moonraker is unreachable.');
+      throw transportError();
     }
-    if (response.status === 401 || response.status === 403) throw new Error('Moonraker denied read access.');
-    if (!response.ok) throw new Error('Moonraker returned HTTP ' + response.status + '.');
-    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      await response.body?.cancel();
+      if (response.status === 401 || response.status === 403) throw new Error('Moonraker denied read access.');
+      const message = 'Moonraker returned HTTP ' + response.status + '.';
+      throw response.status >= 500 ? new TemporaryReadError(message) : new Error(message);
+    }
+    const payload = await response.json().catch(error => {
+      if (signal.aborted || !(error instanceof SyntaxError)) throw transportError();
+      return null;
+    });
     if (!payload?.result) throw new Error('Moonraker returned an invalid status response.');
     onPrinterTime?.(Date.parse(response.headers.get('date')) / 1000);
     return payload.result;
@@ -251,16 +261,26 @@ export function createPrinterStatus({
 
   async function refresh() {
     try {
-      if (!discovered || now() - discovered.at > 300000) discovered = await discover();
       let printerTime;
-      const { status } = await get(discovered.path, value => { printerTime = value; });
+      const readObjects = () => get(discovered.path, value => { printerTime = value; });
+      let reading;
+      try {
+        if (!discovered || now() - discovered.at > 300000) discovered = await discover();
+        reading = await readObjects();
+      } catch (error) {
+        // Retry a transient miss on an established connection. All consumers
+        // share this retry and receive a fresh reading or a confirmed failure.
+        if (!(error instanceof TemporaryReadError) || !snapshot.connected || !discovered || lifetime?.aborted) throw error;
+        reading = await readObjects();
+      }
+      const { status } = reading;
       if (!status || typeof status !== 'object' || !Object.keys(status).length) {
         throw new Error('Printer status is unavailable.');
       }
       const state = text(status.webhooks?.state) ?? discovered.state;
       if (state && state !== 'ready') {
         snapshot = { ...snapshot, printer: { ...snapshot.printer, name: discovered.name, state } };
-        throw new Error('Printer is ' + state + '.');
+        throw new Error('Klipper is ' + state + '.');
       }
       snapshot = normalizePrinter(status, discovered.name, state, new Date(now()).toISOString());
       [snapshot.job.sourceSha256, snapshot.job.sessionId] = await Promise.all([
@@ -283,8 +303,10 @@ export function createPrinterStatus({
         lastPrintPalette = undefined;
       }
     } catch (error) {
-      discovered = undefined;
-      identity.clear();
+      if (!(error instanceof TemporaryReadError)) {
+        discovered = undefined;
+        identity.clear();
+      }
       snapshot = { ...snapshot, job: { ...snapshot.job, sourceSha256: null, sessionId: null, filamentAssignments: [] }, connected: false, error: error.message };
     }
     refreshedAt = now();

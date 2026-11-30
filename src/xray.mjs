@@ -1,3 +1,5 @@
+import { telemetryMessage } from './telemetryMessage.mjs';
+
 /** @typedef {'surface'|'infill'|'wall'|'bridge'|'other'} XrayFeature */
 /** @typedef {{z:number, paths:Partial<Record<XrayFeature,string>>}} XraySlice */
 /** @typedef {{version:number, sourceSha256:string, bounds:number[], total:number|null,
@@ -7,7 +9,7 @@
 export function liveXrayLayer(data, status) {
   /** @param {string} message @param {number|null} [layer] @param {XraySlice|null} [slice] */
   const result = (message, layer = null, slice = null) => ({ message, layer, slice });
-  if (!status?.connected) return result('Moonraker offline');
+  if (!status?.connected) return result(telemetryMessage(status));
   const { job } = status;
   if (job.state === 'complete') return result('Print complete');
   if (job.state !== 'printing' && job.state !== 'paused') return result('Waiting for a print');

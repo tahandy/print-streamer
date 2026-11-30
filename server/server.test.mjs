@@ -443,9 +443,35 @@ test('stale telemetry keeps the last good timestamp, reconnects, and clears obso
   assert.deepEqual(back.temperatures, []);
 });
 
+test('viewers share one retry for a missed status reading and receive the actual printer state', async () => {
+  let reads = 0, misses = 0, klipper = 'ready';
+  const poll = createPrinterStatus({interval:0, fetcher:async url => {
+    if (url.pathname === '/printer/info') return Response.json({result:{state:'ready'}});
+    if (url.pathname === '/printer/objects/list') return Response.json({result:{objects:['webhooks','print_stats']}});
+    assert.equal(url.pathname, '/printer/objects/query');
+    reads++;
+    if (misses > 0) { misses--; throw new TypeError('connection reset'); }
+    return Response.json({result:{status:{webhooks:{state:klipper}, print_stats:{info:{current_layer:reads}}}}});
+  }});
+  assert.equal((await poll()).job.currentLayer, 1);
+  misses = 1;
+  const viewers = await Promise.all([poll(), poll()]);
+  assert.equal(reads, 3);
+  assert.ok(viewers.every(s => s.connected && s.job.currentLayer === 3 && !s.error));
+  misses = 2;
+  assert.match((await poll()).error, /reach Moonraker/);
+  assert.equal(reads, 5);
+  assert.equal((await poll()).connected, true);
+  klipper = 'shutdown';
+  const stopped = await poll();
+  assert.equal(stopped.connected, false);
+  assert.equal(stopped.error, 'Klipper is shutdown.');
+  assert.equal(reads, 7);
+});
+
 function fileIdentityFixture(sourceSizeBytes) {
   const fixture = { filename: '', modified: 1, size: sourceSizeBytes, online: true, state: 'printing',
-    metadataPaths: [], downloads: [], metadataAvailable: true };
+    metadataPaths: [], downloads: [], metadataStatus: 200 };
   const fetcher = async (url, options) => {
     assert.equal(options.method, 'GET');
     assert.equal(options.redirect, 'error');
@@ -458,7 +484,7 @@ function fileIdentityFixture(sourceSizeBytes) {
     } } });
     if (url.pathname === '/server/files/metadata') {
       fixture.metadataPaths.push(url.searchParams.get('filename'));
-      if (!fixture.metadataAvailable) return new Response('', { status: 404 });
+      if (fixture.metadataStatus !== 200) return new Response('', { status: fixture.metadataStatus });
       return Response.json({ result: { filename: fixture.filename, size: fixture.size, modified: fixture.modified } });
     }
     assert.ok(url.pathname.startsWith('/server/files/gcodes/'));
@@ -584,6 +610,14 @@ test('hashes bytes once per path and metadata revision, even with aliases or sam
   const stale = await fixture.status();
   assert.equal(stale.connected, false);
   assert.equal(stale.job.sourceSha256, null);
+  fixture.online = true;
+  fixture.metadataStatus = 503;
+  const unverified = await fixture.status();
+  assert.equal(unverified.connected, true);
+  assert.equal(unverified.job.sourceSha256, null);
+  fixture.metadataStatus = 200;
+  assert.equal((await fixture.status()).job.sourceSha256, digest('file B'));
+  assert.equal(fixture.downloads.length, 3);
 });
 
 test('a late download never supplies a different job with the same basename or a replacement', async () => {
@@ -627,7 +661,7 @@ test('unsafe paths, oversized files, incomplete transfers and missing metadata k
   assert.equal((await fixture.status()).job.sourceSha256, null);
   assert.equal(fixture.downloads.length, 1);
   fixture.filename = 'missing.gcode';
-  fixture.metadataAvailable = false;
+  fixture.metadataStatus = 404;
   const live = await fixture.status();
   assert.equal(live.connected, true);
   assert.equal(live.job.sourceSha256, null);

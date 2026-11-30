@@ -24,10 +24,12 @@ function safeFilePath(filename) {
 
 export function createGcodeIdentity({ url, fetcher, timeout, now, models, lifetime }) {
   let entry;
+  let verifiedMetadata = false;
 
   function clear() {
     entry?.controller?.abort();
     entry = undefined;
+    verifiedMetadata = false;
   }
 
   async function hashFile(file, size, signal, destination) {
@@ -79,6 +81,7 @@ export function createGcodeIdentity({ url, fetcher, timeout, now, models, lifeti
   }
 
   async function resolve(stats) {
+    verifiedMetadata = false;
     const filename = stats?.filename;
     const file = ['printing', 'paused', 'complete'].includes(stats?.state) && safeFilePath(filename);
     if (!file) { clear(); return null; }
@@ -91,7 +94,11 @@ export function createGcodeIdentity({ url, fetcher, timeout, now, models, lifeti
       const response = await fetcher(new URL('server/files/metadata?' + query, url), {
         method: 'GET', redirect: 'error', signal: AbortSignal.timeout(timeout),
       });
-      if (!response.ok) { await response.body?.cancel(); clear(); return null; }
+      if (!response.ok) {
+        await response.body?.cancel();
+        if (response.status < 500) clear();
+        return null;
+      }
       const { result } = await response.json();
       if (!result || (result.filename != null && result.filename !== filename) ||
           !Number.isSafeInteger(result.size) || result.size <= 0 || !Number.isFinite(result.modified)) {
@@ -103,15 +110,17 @@ export function createGcodeIdentity({ url, fetcher, timeout, now, models, lifeti
         clear();
         entry = { filename, key, digest: null, controller: null, retryAt: 0 };
       }
+      verifiedMetadata = true;
       if (result.size > 256 * 1024 * 1024) {
         entry.model = {state:'unavailable', message:'G-code exceeds the 256 MiB model limit.'};
       } else if (!entry.done && !entry.controller && now() >= entry.retryAt) startDownload(entry, file, result.size);
       return entry.digest;
     } catch {
-      clear();
+      // Keep the bytes across transport failures. The digest and model stay
+      // private until a successful metadata read confirms the same revision.
       return null;
     }
   }
 
-  return { resolve, clear, model: () => entry?.model ?? {state:'unavailable', message:'Waiting for print file metadata…'} };
+  return { resolve, clear, model: () => (verifiedMetadata && entry?.model) || {state:'unavailable', message:'Waiting for print file metadata…'} };
 }

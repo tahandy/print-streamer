@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react';
 import { useModelMetadata } from './modelTracking';
 import { printModelSource } from './printModel';
+import { telemetryMessage } from './telemetryMessage.mjs';
 import { displayState, usePrinter } from './printer';
 import type { Widget } from './scene';
 import './toolRack.css';
@@ -28,7 +29,7 @@ export function ToolRack({ widget }: { widget: Widget }) {
   const counts = count != null && total != null ? `${count} / ${total} changes`
     : count != null ? `${count} changes` : total != null ? `${total} total changes` : null;
   const change = changing ? [target ? `Changing to ${target}` : 'Changing tool', phase, counts].filter(Boolean).join(' · ') : null;
-  const statusText = loading ? 'Connecting…' : !connected ? 'Moonraker offline'
+  const statusText = loading ? 'Connecting…' : !connected ? telemetryMessage(status)
     : change ?? (printer?.toolMounted == null ? 'Mount unknown' : null);
 
   return <div className="tool-rack-frame" role="group" aria-label={widget.name}>

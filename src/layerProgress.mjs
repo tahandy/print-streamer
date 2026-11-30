@@ -1,4 +1,6 @@
 // @ts-check
+import { telemetryMessage } from './telemetryMessage.mjs';
+
 /** @typedef {{reportedLayer: number, objectTopZMm: number | null}} ReportedLayer */
 
 /**
@@ -33,7 +35,7 @@ export function completedHeightByLayer(manifest) {
  */
 export function layerProgress(heights, sourceSha256, printer) {
   const full = (/** @type {string} */ message) => ({completedZMm: null, message});
-  if (!printer?.connected) return full('Moonraker offline');
+  if (!printer?.connected) return full(telemetryMessage(printer));
   const {job} = printer;
   if (!['printing', 'paused', 'complete'].includes(job.state ?? '')) return full('Waiting for a print');
   if (!sourceSha256 || !heights) return full('Model layer map unavailable');

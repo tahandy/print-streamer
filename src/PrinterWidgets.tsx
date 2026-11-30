@@ -1,5 +1,6 @@
 import type { Widget } from './scene';
 import { displayState, usePrinter } from './printer';
+import { telemetryMessage } from './telemetryMessage.mjs';
 
 function countOf(current: number | null, total: number | null) {
   if (current == null && total == null) return null;
@@ -12,7 +13,7 @@ export function PrinterWidget({widget}: {widget: Widget}) {
   let value: string;
   let detail: string;
   if (!connected || !status) {
-    value = loading ? 'Connecting…' : 'Disconnected';
+    value = loading ? 'Connecting…' : telemetryMessage(status);
     detail = status?.updatedAt ? `Last update ${new Date(status.updatedAt).toLocaleTimeString()}` : 'Moonraker';
   } else if (isLayer) {
     const {state, currentLayer, totalLayers} = status.job;
@@ -40,7 +41,7 @@ export function PrinterWidget({widget}: {widget: Widget}) {
 export function PrinterConnection({hasDemo}: {hasDemo: boolean}) {
   const {status, loading, connected} = usePrinter();
   return <span className="ed-printer-connection" title={status?.error ?? 'Read-only printer status'}>
-    <i data-connected={connected} />{loading ? 'Connecting to Moonraker' : connected ? 'Moonraker connected' : 'Moonraker offline'}
+    <i data-connected={connected} />{loading ? 'Connecting to Moonraker' : connected ? 'Moonraker connected' : telemetryMessage(status)}
     {hasDemo && <span> · Demo data in scene</span>}
   </span>;
 }

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { PrinterStatus } from './printer';
+import { telemetryMessage } from './telemetryMessage.mjs';
 
 export function printModelSource(status: PrinterStatus | null, loading: boolean) {
   if (loading) return {message:'Checking current print…'};
   if (status?.job.state && ['printing','paused','complete'].includes(status.job.state)) {
-    if (!status.connected) return {message:'Moonraker offline'};
+    if (!status.connected) return {message:telemetryMessage(status)};
     if (status.model?.state === 'ready' && status.model.baseUrl) return {baseUrl:status.model.baseUrl};
     return {message:status.model?.message ?? 'Waiting for print model…'};
   }

@@ -45,7 +45,9 @@ const listeners = new Set<() => void>();
 async function refresh() {
   const request = new AbortController();
   controller = request;
-  const timeout = window.setTimeout(() => request.abort(), 9000);
+  // Allow for discovery, a retried object read, and parallel file/history
+  // lookups on the server, each with a five-second deadline.
+  const timeout = window.setTimeout(() => request.abort(), 22000);
   try {
     const response = await fetch('/api/printer-status', {cache: 'no-store', signal: request.signal});
     if (!response.ok) throw new Error('Printer status unavailable');
@@ -57,7 +59,7 @@ async function refresh() {
   } catch {
     if (controller === request) {
       failure = true;
-      if (snapshot?.connected) snapshot = { ...snapshot, connected: false, error: 'Connection lost' };
+      if (snapshot) snapshot = { ...snapshot, connected: false, error: 'Print Streamer status unavailable' };
     }
   } finally {
     clearTimeout(timeout);
