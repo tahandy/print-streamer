@@ -1,0 +1,33 @@
+services:
+  print-streamer:
+    build: .
+    init: true
+    restart: unless-stopped
+    environment:
+      PORT: "4173"
+      PRINT_STREAMER_OPERATOR_HOST: "0.0.0.0"
+      PRINT_STREAMER_OPERATOR_PORT: "4174"
+      MOONRAKER_URL: "${MOONRAKER_URL:-http://host.docker.internal:7125/}"
+      CAMERA_STREAM_URL: "${CAMERA_STREAM_URL:-http://host.docker.internal:8080/?action=stream}"
+    ports:
+      - "0.0.0.0:${PRINT_STREAMER_LIVE_PORT:-4173}:4173"
+      - "127.0.0.1:${PRINT_STREAMER_EDITOR_PORT:-4174}:4174"
+    volumes:
+      - app-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          Promise.all([
+            fetch('http://127.0.0.1:4173/live'),
+            fetch('http://127.0.0.1:4174/editor')
+          ]).then(responses => process.exit(responses.every(response => response.ok) ? 0 : 1), () => process.exit(1))
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  app-data:

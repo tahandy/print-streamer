@@ -111,6 +111,27 @@ test('LAN readers get only the published scene and local writes require same ori
   assert.equal((await api('/%2e%2e%2fserver%2findex.mjs')).status, 404);
 });
 
+test('the Docker live listener blocks editor access even when the peer and Host are loopback', async t => {
+  const operatorServer = http.createServer();
+  const { api } = await app(t, { operatorServer });
+  t.after(() => close(operatorServer));
+  const operatorUrl = await start(operatorServer);
+  const operator = (path, options) => fetch(operatorUrl + path, options);
+  const scene = { name: 'Docker scene' };
+
+  assert.equal((await operator('/editor')).status, 200);
+  assert.equal((await operator('/api/draft', write('PUT', { revision: 0, scene }, { Origin: operatorUrl }))).status, 200);
+  assert.equal((await operator('/api/published', write('POST', { revision: 1 }, { Origin: operatorUrl }))).status, 200);
+  assert.equal((await api('/live')).status, 200);
+  assert.deepEqual(await (await api('/api/published')).json(), { revision: 1, scene });
+
+  for (const path of ['/editor', '/preview', '/api/draft', '/api/connections', '/api/layer-lapse']) {
+    assert.equal((await api(path)).status, 403);
+  }
+  assert.equal((await api('/api/published', write('POST', { revision: 1 }))).status, 403);
+  assert.equal((await operator('/api/connections', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
+});
+
 test('editor connections validate, switch the active feeds, and survive restart independently of scenes', async t => {
   const webcam = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'multipart/x-mixed-replace; boundary=frame');

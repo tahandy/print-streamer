@@ -43,16 +43,19 @@ function conditionalResponse(request, response, tag) {
   return true;
 }
 
-function localOperator(request) {
+function isLoopbackPeer(request) {
   const address = request.socket.remoteAddress?.replace(/^::ffff:/, '');
-  const localPeer = address === '::1' || address?.startsWith('127.');
-  let host;
-  try { host = new URL('http://' + request.headers.host).hostname; } catch { return false; }
-  return localPeer && (host === 'localhost' || host === '127.0.0.1' || host === '[::1]');
+  return address === '::1' || address?.startsWith('127.');
 }
 
-function requireOperator(request) {
-  if (!localOperator(request)) {
+function hasLocalHost(request) {
+  let host;
+  try { host = new URL('http://' + request.headers.host).hostname; } catch { return false; }
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+}
+
+function requireOperator(request, isOperator) {
+  if (!isOperator) {
     throw new RequestError(403, 'Open the editor on this PC using localhost.');
   }
   if (request.headers['sec-fetch-site'] === 'cross-site') {
@@ -89,11 +92,11 @@ async function readJson(request) {
   } catch { throw new RequestError(400, 'Invalid JSON object.'); }
 }
 
-async function serveStatic(request, response, directory, pathname) {
+async function serveStatic(request, response, directory, pathname, isOperator) {
   method(request, response, ['GET', 'HEAD']);
   const path = pathname.replace(/\/+$/, '') || '/';
   const isPage = ['/', '/index.html', '/editor', '/preview', '/live'].includes(path);
-  if (isPage && path !== '/live' && !localOperator(request)) {
+  if (isPage && path !== '/live' && !isOperator) {
     if (path === '/' || path === '/index.html') {
       response.writeHead(302, { Location: '/live' });
       response.end();
@@ -136,7 +139,7 @@ function hasLayerLapse(record) {
 
 export function createApp({
   dataDir = process.env.PRINT_STREAMER_DATA_DIR || join(projectRoot, '.print-streamer'),
-  distDir = join(projectRoot, 'dist'), cameraUrl, cameraTimeout, moonraker, lapsePollMs,
+  distDir = join(projectRoot, 'dist'), cameraUrl, cameraTimeout, moonraker, lapsePollMs, operatorServer,
 } = {}) {
   const store = createSceneStore(dataDir);
   const cameraPreviews = createCameraPreviews();
@@ -188,23 +191,24 @@ export function createApp({
       console.error('Layer-lapse configuration:', error.message);
     }
   }
-  const server = http.createServer(async (request, response) => {
+  async function handleRequest(request, response, operatorPeer) {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'same-origin');
     response.setHeader('Cache-Control', 'no-store');
     try {
+      const isOperator = operatorPeer && hasLocalHost(request);
       let path;
       try { path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname); }
       catch { throw new RequestError(400, 'Invalid request path.'); }
       if (path === '/api/connections') {
-        requireOperator(request);
+        requireOperator(request, isOperator);
         method(request, response, ['GET', 'PUT']);
         const settings = request.method === 'PUT'
           ? await connections.save(await readJson(request)) : connections.current;
         const { revision, moonrakerUrl, cameraUrl } = settings;
         json(response, 200, { revision, moonrakerUrl, cameraUrl });
       } else if (path === '/api/connections/test/moonraker' || path === '/api/connections/test/camera') {
-        requireOperator(request);
+        requireOperator(request, isOperator);
         method(request, response, ['POST']);
         const { url } = await readJson(request);
         if (path.endsWith('/camera')) {
@@ -215,7 +219,7 @@ export function createApp({
           json(response, 200, await testMoonraker(url, controller.signal, moonraker));
         }
       } else if (path.startsWith('/api/connections/test/camera/')) {
-        requireOperator(request);
+        requireOperator(request, isOperator);
         method(request, response, ['GET']);
         const url = cameraPreviews.take(path.slice('/api/connections/test/camera/'.length));
         const relay = url === connections.current.cameraUrl ? camera : createCameraRelay(url, cameraTimeout);
@@ -231,10 +235,10 @@ export function createApp({
       } else if (path.startsWith('/api/models/')) {
         const asset = models.assetPath(path);
         if (!asset) throw new RequestError(404, 'Model asset unavailable.');
-        await serveStatic(request, response, models.directory, asset);
+        await serveStatic(request, response, models.directory, asset, isOperator);
       } else if (path === '/api/layer-lapse' || path.startsWith('/api/layer-lapse/')) {
         method(request, response, ['GET']);
-        if (!hasLayerLapse(await store.get('published'))) requireOperator(request);
+        if (!hasLayerLapse(await store.get('published'))) requireOperator(request, isOperator);
         if (path === '/api/layer-lapse') {
           const {session, revision, state, frames} = await lapse.getManifest();
           if (conditionalResponse(request, response, '"lapse-' + (session ?? 'empty') + '-' + revision + '-' + state + '"')) return;
@@ -251,7 +255,7 @@ export function createApp({
       } else if (path === '/api/draft' || path === '/api/published') {
         const isDraft = path === '/api/draft';
         method(request, response, isDraft ? ['GET', 'PUT'] : ['GET', 'POST']);
-        if (isDraft || request.method !== 'GET') requireOperator(request);
+        if (isDraft || request.method !== 'GET') requireOperator(request, isOperator);
         if (request.method === 'GET') {
           const name = isDraft ? 'draft' : 'published';
           const value = await store.get(name);
@@ -267,7 +271,7 @@ export function createApp({
       } else if (path.startsWith('/api/')) {
         throw new RequestError(404, 'Endpoint unavailable.');
       } else {
-        await serveStatic(request, response, directory, path);
+        await serveStatic(request, response, directory, path, isOperator);
       }
     } catch (error) {
       if (response.destroyed || response.headersSent) return;
@@ -276,6 +280,13 @@ export function createApp({
         error: error instanceof RequestError ? error.message : 'Local server error.',
       });
     }
+  }
+  const server = http.createServer((request, response) => {
+    void handleRequest(request, response, !operatorServer && isLoopbackPeer(request));
+  });
+  // Docker publishes this listener only on the host loopback interface.
+  operatorServer?.on('request', (request, response) => {
+    void handleRequest(request, response, true);
   });
   let monitor;
   server.once('listening', () => {
@@ -302,16 +313,32 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   }
   const port = Number(process.env.PORT || 4173);
   const bindHost = process.env.HOST || '0.0.0.0';
+  const operatorPort = process.env.PRINT_STREAMER_OPERATOR_PORT;
+  const operatorHost = process.env.PRINT_STREAMER_OPERATOR_HOST || '127.0.0.1';
+  const operatorServer = operatorPort ? http.createServer() : undefined;
   const server = createApp({
     cameraUrl: process.env.CAMERA_STREAM_URL,
     moonraker: { url: process.env.MOONRAKER_URL },
+    operatorServer,
   });
-  server.on('error', error => { console.error(error.message); process.exitCode = 1; });
+  function listenError(error) {
+    console.error(error.message);
+    process.exitCode = 1;
+    operatorServer?.close();
+    server.close();
+  }
+  server.on('error', listenError);
+  if (operatorServer) {
+    operatorServer.on('error', listenError);
+    operatorServer.listen(Number(operatorPort), operatorHost, () => {
+      console.log('Editor  http://127.0.0.1:' + operatorServer.address().port + '/editor');
+    });
+  }
   server.listen(port, bindHost, () => {
     const actualPort = server.address().port;
-    console.log('Editor  http://localhost:' + actualPort + '/editor');
+    if (!operatorServer) console.log('Editor  http://localhost:' + actualPort + '/editor');
     console.log('OBS     http://localhost:' + actualPort + '/live');
-    if (bindHost === '0.0.0.0') {
+    if (!operatorServer && bindHost === '0.0.0.0') {
       for (const nic of Object.values(networkInterfaces()).flat()) {
         if (nic && !nic.internal && nic.family === 'IPv4') {
           console.log('LAN     http://' + nic.address + ':' + actualPort + '/live');

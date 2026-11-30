@@ -1,6 +1,21 @@
 # Print Streamer
 
-A local scene editor and OBS Browser Source for a Creator 5 Pro. The starter scene combines the printer’s live camera, a rotating two-color model of the Flexi Magma Dragon, and simulated print telemetry. It runs on the Windows PC and reads the existing camera stream over the LAN.
+A local scene editor and OBS Browser Source for a Creator 5 Pro. The starter scene combines the printer’s live camera, a rotating two-color model of the Flexi Magma Dragon, and simulated print telemetry. The server reads the printer and camera streams over the LAN.
+
+## Run on Exodia with WSL 2 and Docker Desktop
+
+Start Docker Desktop in Linux container mode with the WSL 2 backend. If you run Compose inside a WSL distribution, enable that distribution under **Settings → Resources → WSL Integration**. The same Compose command works from PowerShell with Docker Desktop running. [Docker Desktop WSL 2 setup](https://docs.docker.com/desktop/features/wsl/)
+
+From the project directory on Exodia, run:
+
+```sh
+docker compose up -d --build --wait
+docker compose ps
+```
+
+Open [Editor](http://127.0.0.1:4174/editor) or [Preview](http://127.0.0.1:4174/preview) on Exodia. For OBS, use `http://127.0.0.1:4173/live` on Exodia or `http://exodia:4173/live` from another machine on the LAN, with a browser source sized **1920 × 1080**. Use Exodia’s LAN IP if the name does not resolve. The editor port is published only on Exodia’s loopback interface. Set `PRINT_STREAMER_LIVE_PORT` or `PRINT_STREAMER_EDITOR_PORT` in `.env` to change the host ports. For scene CLI commands, set `PORT` to the editor port.
+
+In **Connections**, enter the Moonraker and camera URLs reachable from the container and test each before saving. Use LAN addresses for services on the printer, or `host.docker.internal` for services running on Exodia. You can also seed `MOONRAKER_URL` and `CAMERA_STREAM_URL` in `.env` before the first start. Saved settings take precedence. The `app-data` volume stores connections, scenes, recordings, and generated models across container replacements. To update, refresh the checkout and rerun `docker compose up -d --build --wait`.
 
 ## Run on Windows
 

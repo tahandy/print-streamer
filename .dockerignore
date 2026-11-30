@@ -1,0 +1,13 @@
+.git
+.agents
+.codex
+.aws
+.env*
+.local
+.print-streamer
+data
+dist
+node_modules
+scenes
+test
+**/*.test.mjs
