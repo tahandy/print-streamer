@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="74 -12 1440 946" width="1440" height="946" role="img" aria-labelledby="title">
+  <title id="title">Crown hydra — Descent pose</title>
+  <defs>
+    <path id="skull" fill="#DFE5E1" fill-rule="evenodd" d="
+        M322 249 Q359 245 392 226 L407 206 L466 183
+        Q502 139 552 121 Q528 143 513 165
+        C585 136 645 95 725 90 C659 117 593 180 526 213
+        C572 208 609 177 655 171 Q712 163 752 198
+        Q689 185 643 199 Q602 213 561 220 Q531 226 511 224
+        L507 213 Q592 164 659 113
+        Q595 139 545 164 Q502 185 474 194 L417 216 L399 237
+        Q368 255 337 259 Q340 272 349 284
+        L358 274 L370 278 L377 267 L393 272 L398 263 L456 248
+        Q464 248 471 256 L406 273 L400 283 L381 278 L374 291 L360 286 L349 303
+        Q330 284 322 249 Z
+        M484 177 L501 170 L516 150 Q499 161 484 177 Z
+        M595 204 Q626 186 657 181 Q684 177 705 182 Q650 180 595 204 Z"/>
+    <path id="jaw" fill="#DFE5E1" d="
+        M482 244 L500 249 L476 298 L419 326 L404 323 L398 337 L388 332
+        Q397 344 406 350 Q455 324 507 314 Q553 305 600 312
+        L599 326 Q545 318 502 329 Q452 339 406 364
+        Q382 349 371 318 L391 323 L400 307 L418 314 L466 290 Z"/>
+    <path id="eye" fill="#86FA24" fill-rule="evenodd" d="
+        M428 231 Q458 212 498 201 L480 226 Q468 241 428 231 Z
+        M451 226 Q464 228 471 221 L479 213 Z"/>
+    <g id="left">
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M554.1 167.81 Q578.47 165.36 600.88 171.1 L751 321.22 V653 L794 696 L803 687"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M575.12 266.83 L582.82 265.07 L666 348.24 V658"/>
+      <path fill="none" stroke="#86FA24" stroke-width="13" stroke-linejoin="miter" stroke-miterlimit="3" d="M491.81 259.56 L589.04 220.28 L708 339.24 V667 L794 753 L804 743"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M413.95 535.18 Q433.95 528.78 453.76 529.61 L582.15 658 H666 V647"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M449.22 614.45 L455.36 611.61 L526 682.24 Q526 714.12 508 746 C611 739 718 789 794 873 Q798 868.6 803 863"/>
+      <path fill="none" stroke="#86FA24" stroke-width="13" stroke-linejoin="miter" stroke-miterlimit="3" d="M378.08 623.21 L452.59 572.95 L583.65 704 H670 L794 796 L806 787.1"/>
+      <g transform="translate(563 216) scale(0.98 0.98) rotate(-22) translate(-598 -265)"><use xlink:href="#skull"/><use xlink:href="#eye"/><use xlink:href="#jaw" transform="rotate(2 598 319)"/></g>
+      <g transform="translate(430 574) scale(0.84 0.84) rotate(-34) translate(-598 -265)"><use xlink:href="#skull"/><use xlink:href="#eye"/><use xlink:href="#jaw" transform="rotate(2 598 319)"/></g>
+    </g>
+  </defs>
+  <use xlink:href="#left"/>
+  <use xlink:href="#left" transform="translate(1588 0) scale(-1 1)"/>
+  <path d="M794 753 V821" fill="none" stroke="#86FA24" stroke-width="13"/>
+  <circle cx="794" cy="830" r="11" fill="none" stroke="#86FA24" stroke-width="8"/>
+</svg>

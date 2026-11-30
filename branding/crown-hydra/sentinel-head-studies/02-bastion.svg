@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="74 -12 1440 946" width="1440" height="946" role="img" aria-labelledby="title">
+  <title id="title">Sentinel hydra — Bastion</title>
+  <defs>
+    <g id="head" transform="rotate(-14 598 265)">
+      <path fill="#DFE5E1" fill-rule="evenodd" d="M337 205 L363 185 L412 181 L435 151 L513 150 L545 126 L655 109 L617 136 L558 175 L514 189 L494 184 L550 163 L612 127 L552 137 L520 164 L442 165 L420 195 L369 198 L349 213 L349 233 L378 239 L448 236 L478 221 L468 240 L449 249 L376 253 L335 242 Z"/>
+      <path fill="#DFE5E1" fill-rule="evenodd" d="M530 194 L587 168 L689 170 L655 189 L621 224 L605 218 L638 185 L594 182 L552 199 Z"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="12" stroke-linejoin="miter" stroke-miterlimit="3" d="M354 247 L369 270 L421 288 L478 287 L516 273"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M421 288 L493 303 L535 301 L561 302 L580 311 L598 330"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="7" stroke-linejoin="miter" stroke-miterlimit="3" d="M384 258 L420 269 L443 268"/>
+      <path fill="#86FA24" fill-rule="evenodd" d="M426 205 L447 181 L501 173 L487 189 L453 201 Z"/>
+      <path fill="#DFE5E1" fill-rule="evenodd" d="M352 214 L377 206 L370 216 L351 223 Z"/>
+      <path fill="#DFE5E1" fill-rule="evenodd" d="M474 251 L500 225 L519 226 L512 234 L504 234 L484 255 Z"/>
+    </g>
+    <g id="left">
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M603.56 206.87 Q625.15 219.47 640.2 237.65 L751 348.45 V653 L794 696 L803 687"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M568.94 304.4 L666 401.46 V658"/>
+      <path fill="none" stroke="#86FA24" stroke-width="13" stroke-linejoin="miter" stroke-miterlimit="3" d="M497.11 245.26 L600.93 271.15 L708 378.22 V667 L794 753 L804 743"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M455.66 499.94 Q475.09 507.9 489.73 521.26 L626.47 658 H666 V647"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M438.26 585.11 L526 672.85 Q526 709.43 508 746 C611 739 718 789 794 873 Q798 868.6 803 863"/>
+      <path fill="none" stroke="#86FA24" stroke-width="13" stroke-linejoin="miter" stroke-miterlimit="3" d="M371.6 544.32 L460.98 553.72 L569 661.73 V674 L599 704 H670 L794 796 L806 787.1"/>
+      <g transform="translate(582 252) scale(1 1) rotate(14) translate(-598 -265)"><use xlink:href="#head"/></g>
+      <g transform="translate(443 540) scale(0.84 0.84) rotate(6) translate(-598 -265)"><use xlink:href="#head"/></g>
+    </g>
+  </defs>
+  <use xlink:href="#left"/>
+  <use xlink:href="#left" transform="translate(1588 0) scale(-1 1)"/>
+  <path d="M794 753 V821" fill="none" stroke="#86FA24" stroke-width="13"/>
+  <circle cx="794" cy="830" r="11" fill="none" stroke="#86FA24" stroke-width="8"/>
+</svg>

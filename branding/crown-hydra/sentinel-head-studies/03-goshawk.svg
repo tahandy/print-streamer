@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="74 -12 1440 946" width="1440" height="946" role="img" aria-labelledby="title">
+  <title id="title">Sentinel hydra — Goshawk</title>
+  <defs>
+    <g id="head" transform="rotate(-14 598 265)">
+      <path fill="#DFE5E1" fill-rule="evenodd" d="M319 281 Q308 254 319 231 Q329 211 359 199 L385 191 Q404 158 458 149 Q530 105 652 98 Q579 117 539 150 Q576 135 623 139 Q582 148 544 180 L510 205 L482 208 Q513 179 537 159 L518 168 L499 177 Q537 136 585 117 Q519 129 464 161 Q418 167 395 201 L365 211 Q338 222 331 240 Q350 234 369 230 L443 219 L468 219 Q434 235 380 243 Q338 248 319 281 Z"/>
+      <path fill="#DFE5E1" fill-rule="evenodd" d="M506 218 Q553 185 601 175 Q650 166 693 179 Q649 190 620 226 L607 218 Q631 188 653 181 Q591 182 531 218 Z"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="9" stroke-linejoin="miter" stroke-miterlimit="3" d="M348 268 Q367 255 390 253 L453 246 L476 231"/>
+      <path fill="#DFE5E1" fill-rule="evenodd" d="M341 267 L364 261 Q389 288 441 282 L487 274 Q530 271 562 291 L577 300 L600 323 L590 333 L567 310 L552 302 Q523 285 488 287 L441 294 Q378 300 341 267 Z"/>
+      <path fill="#86FA24" fill-rule="evenodd" d="M402 204 Q429 181 477 172 Q462 190 442 199 Q423 206 402 204 Z"/>
+      <path fill="#DFE5E1" fill-rule="evenodd" d="M337 231 Q347 218 363 216 L355 224 Z"/>
+    </g>
+    <g id="left">
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M603.56 206.87 Q625.15 219.47 640.2 237.65 L751 348.45 V653 L794 696 L803 687"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M568.94 304.4 L666 401.46 V658"/>
+      <path fill="none" stroke="#86FA24" stroke-width="13" stroke-linejoin="miter" stroke-miterlimit="3" d="M497.11 245.26 L600.93 271.15 L708 378.22 V667 L794 753 L804 743"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M455.66 499.94 Q475.09 507.9 489.73 521.26 L626.47 658 H666 V647"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M438.26 585.11 L526 672.85 Q526 709.43 508 746 C611 739 718 789 794 873 Q798 868.6 803 863"/>
+      <path fill="none" stroke="#86FA24" stroke-width="13" stroke-linejoin="miter" stroke-miterlimit="3" d="M371.6 544.32 L460.98 553.72 L569 661.73 V674 L599 704 H670 L794 796 L806 787.1"/>
+      <g transform="translate(582 252) scale(1 1) rotate(14) translate(-598 -265)"><use xlink:href="#head"/></g>
+      <g transform="translate(443 540) scale(0.84 0.84) rotate(6) translate(-598 -265)"><use xlink:href="#head"/></g>
+    </g>
+  </defs>
+  <use xlink:href="#left"/>
+  <use xlink:href="#left" transform="translate(1588 0) scale(-1 1)"/>
+  <path d="M794 753 V821" fill="none" stroke="#86FA24" stroke-width="13"/>
+  <circle cx="794" cy="830" r="11" fill="none" stroke="#86FA24" stroke-width="8"/>
+</svg>

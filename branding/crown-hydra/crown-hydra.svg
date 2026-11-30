@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="146 36 1296 900" width="1296" height="900" role="img" aria-labelledby="logo-title">
+  <title id="logo-title">Crown — four-headed circuit hydra</title>
+  <metadata>ImageGen design study prompt: Standalone vector brandmark design study based on the TWO supplied concepts of the SAME four-headed Crown hydra. Reference 1: Circuit Board, use disciplined PCB signal routing and selected via details. Reference 2: Twin Trace, use the spacious readable open silhouettes, horn profiles and jaws. The deliverable is ONE exceptionally clear, original, professionally drafted, centered logo mark ALONE, horizontally compact, on an absolutely flat near-black field. No photo, no header, no printer name, no words, no surrounding box, no mockup, no additional versions, no perspective. Wide crest with approx 1.6:1 width:height, generous margin. Retain exact bilateral heraldic hierarchy: two tall inner, two shorter outer heads, two facing left and two facing right, four strong recognizable dragon snouts, broad brows, swept horns, open angular mouths, shared tapered pointed base. Use mostly empty space to form the heads, consistent premium silver/off-white outlines with subtly chamfered joins, one carefully routed lime green line climbing each neck into that eye/cheek. Restrained 45-degree PCB bends in necks, a single dignified signal terminal at the bottom if it helps. No circles all over the horns, no decorative mesh or facets, no full facial or neck fills, no gradient, glow, distressed texture or 3D relief. Bold substantial enough that all four heads are readable at 100 pixels wide. Beautifully simplified geometry with personality, four equally intentional matching head profiles, not a crowded illustration. Draw a logo a designer can reproduce as a handful of Bezier paths in two spot colors.</metadata>
+  <defs>
+    <!-- Both tiers use the same profile, including the open spaces between horns. -->
+    <g id="head">
+      <path fill="#DFE5E1" fill-rule="evenodd" d="
+        M322 249 Q359 245 392 226 L407 206 L466 183
+        Q502 139 552 121 Q528 143 513 165
+        C585 136 645 95 725 90 C659 117 593 180 526 213
+        C572 208 609 177 655 171 Q712 163 752 198
+        Q689 185 643 199 Q602 213 561 220 Q531 226 511 224
+        L507 213 Q592 164 659 113
+        Q595 139 545 164 Q502 185 474 194 L417 216 L399 237
+        Q368 255 337 259 Q340 272 349 284
+        L358 274 L370 278 L377 267 L393 272 L398 263 L456 248
+        Q464 248 471 256 L406 273 L400 283 L381 278 L374 291 L360 286 L349 303
+        Q330 284 322 249 Z
+        M484 177 L501 170 L516 150 Q499 161 484 177 Z
+        M595 204 Q626 186 657 181 Q684 177 705 182 Q650 180 595 204 Z"/>
+      <path fill="#DFE5E1" d="
+        M482 244 L500 249 L476 298 L419 326 L404 323 L398 337 L388 332
+        Q397 344 406 350 Q455 324 507 314 Q553 305 600 312
+        L599 326 Q545 318 502 329 Q452 339 406 364
+        Q382 349 371 318 L391 323 L400 307 L418 314 L466 290 Z"/>
+      <path fill="#86FA24" fill-rule="evenodd" d="
+        M428 231 Q458 212 498 201 L480 226 Q468 241 428 231 Z
+        M451 226 Q464 228 471 221 L479 213 Z"/>
+    </g>
+
+    <g id="left">
+      <use xlink:href="#head"/>
+      <use xlink:href="#head" transform="translate(-49 317) scale(.84)"/>
+
+      <!-- Three open rails connect the upper jaw, lower jaw and common chest. -->
+      <g fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3">
+        <path d="M608 216 Q632 223 651 237 L751 333 V653 L794 696 L803 687"/>
+        <path d="M590 318 L598 319 L666 381 V658 L618 652 L611 645 V586 L525 505 Q490 485 464 499"/>
+      </g>
+      <!-- Parallel 45-degree signal traces converge on the shield point. -->
+      <g fill="none" stroke="#86FA24" stroke-width="13" stroke-linejoin="miter">
+        <path d="M514 279 H621 L708 366 V667 L794 753 L804 743"/>
+        <path d="M381 550 H478 L569 641 V674 L599 704 H670 L794 796 L806 787.1"/>
+      </g>
+    </g>
+  </defs>
+  <use xlink:href="#left"/>
+  <use xlink:href="#left" transform="translate(1588 0) scale(-1 1)"/>
+  <path d="M445 584 L452 585 L526 646 Q527 694 508 746
+           C611 739 718 789 794 873 C870 789 977 739 1080 746
+           Q1061 694 1062 646 L1136 585 L1143 584"
+        fill="none" stroke="#DFE5E1" stroke-width="14"/>
+  <path d="M794 753 V821" fill="none" stroke="#86FA24" stroke-width="13"/>
+  <circle cx="794" cy="830" r="11" fill="none" stroke="#86FA24" stroke-width="8"/>
+</svg>

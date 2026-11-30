@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="74 -12 1440 946" width="1440" height="946" role="img" aria-labelledby="title">
+  <title id="title">Sentinel hydra — Lance</title>
+  <defs>
+    <g id="head" transform="rotate(-14 598 265)">
+      <path fill="#DFE5E1" fill-rule="evenodd" d="M282 220 L378 190 L417 160 L481 152 Q568 112 724 103 Q642 125 563 169 L498 205 L476 204 L547 161 Q602 129 656 117 Q566 128 485 165 L423 172 L384 201 L300 226 L317 241 L397 230 L474 224 L448 237 L315 255 Z"/>
+      <path fill="#DFE5E1" fill-rule="evenodd" d="M497 205 Q557 179 606 182 Q652 183 685 209 Q648 204 619 226 L609 217 Q630 199 653 199 Q591 182 525 212 Z"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="9" stroke-linejoin="miter" stroke-miterlimit="3" d="M307 242 L325 263 L400 262 L448 252 L474 237"/>
+      <path fill="#DFE5E1" fill-rule="evenodd" d="M320 259 L334 263 L391 274 L456 272 Q524 267 564 291 L577 300 L600 323 L590 333 L567 310 L554 302 Q515 281 458 285 L386 286 L324 272 Z"/>
+      <path fill="#86FA24" fill-rule="evenodd" d="M404 195 L488 172 L462 193 L435 201 Z"/>
+    </g>
+    <g id="left">
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M603.56 206.87 Q625.15 219.47 640.2 237.65 L751 348.45 V653 L794 696 L803 687"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M568.94 304.4 L666 401.46 V658"/>
+      <path fill="none" stroke="#86FA24" stroke-width="13" stroke-linejoin="miter" stroke-miterlimit="3" d="M497.11 245.26 L600.93 271.15 L708 378.22 V667 L794 753 L804 743"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M455.66 499.94 Q475.09 507.9 489.73 521.26 L626.47 658 H666 V647"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M438.26 585.11 L526 672.85 Q526 709.43 508 746 C611 739 718 789 794 873 Q798 868.6 803 863"/>
+      <path fill="none" stroke="#86FA24" stroke-width="13" stroke-linejoin="miter" stroke-miterlimit="3" d="M371.6 544.32 L460.98 553.72 L569 661.73 V674 L599 704 H670 L794 796 L806 787.1"/>
+      <g transform="translate(582 252) scale(1 1) rotate(14) translate(-598 -265)"><use xlink:href="#head"/></g>
+      <g transform="translate(443 540) scale(0.84 0.84) rotate(6) translate(-598 -265)"><use xlink:href="#head"/></g>
+    </g>
+  </defs>
+  <use xlink:href="#left"/>
+  <use xlink:href="#left" transform="translate(1588 0) scale(-1 1)"/>
+  <path d="M794 753 V821" fill="none" stroke="#86FA24" stroke-width="13"/>
+  <circle cx="794" cy="830" r="11" fill="none" stroke="#86FA24" stroke-width="8"/>
+</svg>

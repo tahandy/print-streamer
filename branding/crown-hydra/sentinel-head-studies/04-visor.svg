@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="74 -12 1440 946" width="1440" height="946" role="img" aria-labelledby="title">
+  <title id="title">Sentinel hydra — Visor</title>
+  <defs>
+    <g id="head" transform="rotate(-14 598 265)">
+      <path fill="#DFE5E1" fill-rule="evenodd" d="M301 226 L391 191 L429 156 L494 150 L552 119 L706 123 L622 143 L551 171 L526 193 L503 198 L544 161 L614 134 L557 132 L500 163 L435 169 L396 203 L320 232 L348 263 L430 274 L477 255 L508 220 L524 216 L484 266 L432 288 L341 276 Z"/>
+      <path fill="#DFE5E1" fill-rule="evenodd" d="M531 203 L593 168 L703 155 L666 179 L622 226 L608 217 L651 174 L599 180 L550 207 Z"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="13" stroke-linejoin="miter" stroke-miterlimit="3" d="M427 280 L474 292 L524 283 L554 290 L579 311 L598 330"/>
+      <path fill="#DFE5E1" fill-rule="evenodd" d="M331 233 L374 229 L391 220 L463 210 L448 222 L396 229 L380 237 L342 241 Z"/>
+      <path fill="#86FA24" fill-rule="evenodd" d="M379 212 L427 178 L504 168 L479 189 L433 194 L395 216 Z"/>
+      <path fill="#DFE5E1" fill-rule="evenodd" d="M498 248 L515 227 L540 222 L532 231 L522 235 L512 247 Z"/>
+    </g>
+    <g id="left">
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M603.56 206.87 Q625.15 219.47 640.2 237.65 L751 348.45 V653 L794 696 L803 687"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M568.94 304.4 L666 401.46 V658"/>
+      <path fill="none" stroke="#86FA24" stroke-width="13" stroke-linejoin="miter" stroke-miterlimit="3" d="M497.11 245.26 L600.93 271.15 L708 378.22 V667 L794 753 L804 743"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M455.66 499.94 Q475.09 507.9 489.73 521.26 L626.47 658 H666 V647"/>
+      <path fill="none" stroke="#DFE5E1" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="3" d="M438.26 585.11 L526 672.85 Q526 709.43 508 746 C611 739 718 789 794 873 Q798 868.6 803 863"/>
+      <path fill="none" stroke="#86FA24" stroke-width="13" stroke-linejoin="miter" stroke-miterlimit="3" d="M371.6 544.32 L460.98 553.72 L569 661.73 V674 L599 704 H670 L794 796 L806 787.1"/>
+      <g transform="translate(582 252) scale(1 1) rotate(14) translate(-598 -265)"><use xlink:href="#head"/></g>
+      <g transform="translate(443 540) scale(0.84 0.84) rotate(6) translate(-598 -265)"><use xlink:href="#head"/></g>
+    </g>
+  </defs>
+  <use xlink:href="#left"/>
+  <use xlink:href="#left" transform="translate(1588 0) scale(-1 1)"/>
+  <path d="M794 753 V821" fill="none" stroke="#86FA24" stroke-width="13"/>
+  <circle cx="794" cy="830" r="11" fill="none" stroke="#86FA24" stroke-width="8"/>
+</svg>
